@@ -328,12 +328,20 @@ Available commands:
         # Display output lines
         y = 0
         for speaker, text in output_lines:
+            # Determine color based on speaker
+            if speaker == "You":
+                color = curses.color_pair(1)  # Green
+            elif speaker == "Assistant":
+                color = curses.color_pair(2)  # Cyan
+            else:  # System messages
+                color = curses.color_pair(3)  # Yellow
+            
             # Wrap text to fit window width
             wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
             for line in wrapped_lines:
                 if y < height - 2:  # Leave space for input line
                     try:
-                        stdscr.addstr(y, 0, line)
+                        stdscr.addstr(y, 0, line, color)
                         y += 1
                     except curses.error:
                         pass  # Ignore if we go off screen
