@@ -475,6 +475,12 @@ def main_curses(stdscr, args):
         
         # Process command/response
         if user_input.startswith("/"):
+            # Add user command to output
+            output_lines.append((client.user_name, user_input))
+            # Reset scroll to bottom when new message is added
+            scroll_pos = max(0, len(output_lines) - (height - 2))
+            client._update_display(stdscr, output_lines, scroll_pos)
+            
             # Handle system commands (they print directly)
             client.handle_system_command(user_input)
             # Clear typing indicator
