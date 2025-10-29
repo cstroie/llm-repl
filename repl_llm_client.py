@@ -12,9 +12,10 @@ from typing import List, Dict, Any
 
 
 class LLMClient:
-    def __init__(self, base_url: str, model: str, system_prompt: str = "", context_size: int = 5):
+    def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5):
         self.base_url = base_url.rstrip('/')
         self.model = model
+        self.api_key = api_key
         self.system_prompt = system_prompt
         self.context_size = min(context_size, 10)
         self.conversation_history: List[Dict[str, str]] = []
@@ -114,9 +115,13 @@ class LLMClient:
         }
         
         try:
+            headers = {"Content-Type": "application/json"}
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
+                
             response = requests.post(
                 f"{self.base_url}/chat/completions",
-                headers={"Content-Type": "application/json"},
+                headers=headers,
                 json=payload
             )
             response.raise_for_status()
@@ -188,14 +193,18 @@ def main():
     parser = argparse.ArgumentParser(description="REPL LLM Client")
     parser.add_argument("--url", required=True, help="Base URL for the LLM API")
     parser.add_argument("--model", required=True, help="Model name to use")
+    parser.add_argument("--key", default="", help="API key for authentication")
     parser.add_argument("--system", default="", help="System prompt")
     parser.add_argument("--context", type=int, default=5, help="Context size (default: 5)")
     
     args = parser.parse_args()
     
-    client = LLMClient(args.url, args.model, args.system, args.context)
+    client = LLMClient(args.url, args.model, args.key, args.system, args.context)
     
-    print(f"LLM Client connected to {args.url} using model {args.model}")
+    if args.key:
+        print(f"LLM Client connected to {args.url} using model {args.model} with API key")
+    else:
+        print(f"LLM Client connected to {args.url} using model {args.model}")
     print("Type 'exit' or 'quit' to end the session")
     print("-" * 50)
     
