@@ -104,8 +104,43 @@ class LLMClient:
         messages.extend(self.conversation_history)
         return messages
 
+    def handle_system_command(self, command: str) -> str:
+        """Handle system commands that start with '/'"""
+        command = command[1:].strip()  # Remove the leading '/'
+        
+        if command == "models":
+            return self.list_models()
+        else:
+            return f"Unknown command: /{command}. Available commands: /models"
+
+    def list_models(self) -> str:
+        """List available models from the LLM API"""
+        try:
+            headers = {"Content-Type": "application/json"}
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
+                
+            response = requests.get(f"{self.base_url}/models", headers=headers)
+            response.raise_for_status()
+            data = response.json()
+            
+            if "data" in data:
+                models = [model["id"] for model in data["data"]]
+                return "Available models:\n" + "\n".join(f"  - {model}" for model in models)
+            else:
+                return "Could not retrieve models list"
+                
+        except requests.exceptions.RequestException as e:
+            return f"Error fetching models: {str(e)}"
+        except Exception as e:
+            return f"Error processing models response: {str(e)}"
+
     def chat_completion(self, user_input: str) -> str:
         """Get completion from LLM"""
+        # Check if it's a system command
+        if user_input.startswith("/"):
+            return self.handle_system_command(user_input)
+            
         self.add_to_history("user", user_input)
         
         payload = {
@@ -258,6 +293,7 @@ def main():
     if args.stream:
         print("Streaming enabled")
     print("Type 'exit' or 'quit' to end the session")
+    print("Use /models to list available models")
     print("-" * 50)
     
     while True:
@@ -272,7 +308,8 @@ def main():
                 
             print("\nAssistant: ", end="")
             response = client.chat_completion(user_input)
-            print(response)
+            if not user_input.startswith("/"):  # Don't print response for system commands as they already print
+                print(response)
             
         except KeyboardInterrupt:
             print("\n\nGoodbye!")
