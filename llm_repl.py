@@ -36,6 +36,7 @@ class LLMClient:
         self.system_prompt = system_prompt
         self.context_size = min(context_size, 10)
         self.stream = stream
+        self.user_name = "You"  # Default user name
         self.conversation_history: List[Dict[str, str]] = []
         
         # Define available tools
@@ -139,12 +140,36 @@ class LLMClient:
                 result = f"Current model: {self.model}"
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
+        elif command_name == "url":
+            if command_arg:
+                self.base_url = command_arg.rstrip('/')
+                result = f"URL changed to: {self.base_url}"
+            else:
+                result = f"Current URL: {self.base_url}"
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
+        elif command_name == "nick":
+            if command_arg:
+                self.user_name = command_arg
+                result = f"Nickname changed to: {self.user_name}"
+            else:
+                result = f"Current nickname: {self.user_name}"
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
+        elif command_name == "system":
+            if command_arg:
+                self.system_prompt = command_arg
+                result = f"System prompt changed to: {self.system_prompt}"
+            else:
+                result = f"Current system prompt: {self.system_prompt}"
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
         elif command_name == "help":
             result = self.show_help()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
         else:
-            result = f"Unknown command: /{command_name}. Available commands: /help, /model, /models"
+            result = f"Unknown command: /{command_name}. Available commands: /help, /model, /models, /nick, /system, /url"
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
 
@@ -152,10 +177,16 @@ class LLMClient:
         """Show available commands"""
         help_text = """
 Available commands:
-  /help        - Show this help message
-  /model       - Show current model
-  /model NAME  - Change to model NAME
-  /models      - List available models
+  /help          - Show this help message
+  /model         - Show current model
+  /model NAME    - Change to model NAME
+  /models        - List available models
+  /nick          - Show current nickname
+  /nick NAME     - Change nickname to NAME
+  /system        - Show current system prompt
+  /system PROMPT - Change system prompt to PROMPT
+  /url           - Show current API URL
+  /url URL       - Change API URL to URL
         """.strip()
         return help_text
 
@@ -433,7 +464,7 @@ def main_curses(stdscr, args):
             continue
             
         # Add user input to output and redisplay
-        output_lines.append(("You", user_input))
+        output_lines.append((client.user_name, user_input))
         # Reset scroll to bottom when new message is added
         scroll_pos = max(0, len(output_lines) - (height - 2))
         client._update_display(stdscr, output_lines, scroll_pos)
