@@ -515,10 +515,6 @@ def main_curses(stdscr, args):
         scroll_pos = 0
         update_display()
         
-        # Show "Assistant is typing..." indicator
-        input_win.addstr(0, 0, "Assistant is typing...")
-        input_win.refresh()
-        
         # Process command/response
         if user_input.startswith("/"):
             # Add user command to output
@@ -533,14 +529,11 @@ def main_curses(stdscr, args):
             input_win.clear()
             input_win.addstr(0, 0, "> ")
             input_win.refresh()
-        elif user_input.startswith("/"):
-            # Handle system commands (they print directly)
-            client.handle_system_command(user_input)
-            # Clear typing indicator
-            input_win.clear()
-            input_win.addstr(0, 0, "> ")
-            input_win.refresh()
         else:
+            # Show "Assistant is typing..." indicator
+            input_win.addstr(0, 0, "Assistant is typing...")
+            input_win.refresh()
+            
             # Get response from LLM
             response = client.chat_completion(user_input)
             # Clear typing indicator
