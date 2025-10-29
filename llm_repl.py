@@ -284,10 +284,15 @@ Available commands:
                                 buffer += content
                                 full_response += content
                                 
-                                # Print complete words as they are formed
+                                # Print complete words as they are formed, with periodic flushing
                                 while " " in buffer:
                                     word, buffer = buffer.split(" ", 1)
                                     print(word + " ", end="", flush=True)
+                                    
+                                # Periodically flush the buffer to avoid long delays
+                                if len(buffer) > 50:  # If buffer gets too long, flush it
+                                    print(buffer, end="", flush=True)
+                                    buffer = ""
                                     
                     except json.JSONDecodeError:
                         pass  # Skip invalid JSON lines
