@@ -476,7 +476,9 @@ def main_curses(stdscr, args):
         """Update the title bar"""
         title_win.clear()
         title_text = f" LLM Client - {client.assistant_name} "
-        title_win.addstr(0, 0, title_text[:width], curses.color_pair(4))
+        # Pad the title text to fill the entire width
+        padded_title = title_text.ljust(width)[:width]
+        title_win.addstr(0, 0, padded_title, curses.color_pair(4))
         title_win.refresh()
     
     def update_status(status_text=""):
@@ -486,7 +488,9 @@ def main_curses(stdscr, args):
             status_line = f" {status_text} "
         else:
             status_line = f" User: {client.user_name} | Model: {client.model} | Stream: {'ON' if args.stream else 'OFF'} | Tools: {'ON' if args.tools else 'OFF'} "
-        status_win.addstr(0, 0, status_line[:width], curses.color_pair(4))
+        # Pad the status text to fill the entire width
+        padded_status = status_line.ljust(width)[:width]
+        status_win.addstr(0, 0, padded_status, curses.color_pair(4))
         status_win.refresh()
     
     # Initial display
