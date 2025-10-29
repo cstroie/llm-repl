@@ -673,6 +673,69 @@ def main_curses(stdscr, args):
             input_win.refresh()
 
 
+def main_simple(args):
+    # Original terminal interface
+    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
+    
+    if args.key:
+        print(f"LLM Client connected to {args.url} using model {args.model} with API key")
+    else:
+        print(f"LLM Client connected to {args.url} using model {args.model}")
+    if args.stream:
+        print("Streaming enabled")
+    if args.tools:
+        print("Tools enabled")
+    print(f"User: {client.user_name}")
+    print(f"Assistant: {client.assistant_name}")
+    print("Type 'exit' or 'quit' to end the session")
+    print("Use /help to show available commands")
+    # Get console width and create separator line
+    console_width = shutil.get_terminal_size().columns
+    separator = "-" * min(console_width, 80)  # Cap at 80 characters
+    print(separator)
+    
+    while True:
+        try:
+            user_input = input(f"\n{client.user_name}: ").strip()
+            if user_input.lower() in ['exit', 'quit']:
+                print("Goodbye!")
+                break
+                
+            # Handle system commands directly
+            if user_input.startswith("/"):
+                result = client.handle_system_command(user_input)
+                # Check if it's an exit command
+                if result == "EXIT_COMMAND":
+                    print("Goodbye!")
+                    break
+                print(result)
+                continue
+            
+            if not user_input:
+                continue
+                
+            # Handle system commands directly
+            if user_input.startswith("/"):
+                client.handle_system_command(user_input)
+                continue
+                
+            response = client.chat_completion(user_input)
+            # Only print assistant name prefix and response for non-system commands
+            # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
+            if response and not args.stream:
+                print(f"\n{client.assistant_name}: ", end="")
+                print(response)
+            elif not response and not args.stream:
+                print(f"\n{client.assistant_name}: ", end="")
+            
+        except KeyboardInterrupt:
+            print("\n\nGoodbye!")
+            break
+        except EOFError:
+            print("\nGoodbye!")
+            break
+
+
 def main():
     parser = argparse.ArgumentParser(description="REPL LLM Client")
     parser.add_argument("--url", required=True, help="Base URL for the LLM API")
@@ -690,66 +753,8 @@ def main():
         # Use curses interface
         curses.wrapper(main_curses, args)
     else:
-        # Original terminal interface
-        client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
-        
-        if args.key:
-            print(f"LLM Client connected to {args.url} using model {args.model} with API key")
-        else:
-            print(f"LLM Client connected to {args.url} using model {args.model}")
-        if args.stream:
-            print("Streaming enabled")
-        if args.tools:
-            print("Tools enabled")
-        print(f"User: {client.user_name}")
-        print(f"Assistant: {client.assistant_name}")
-        print("Type 'exit' or 'quit' to end the session")
-        print("Use /help to show available commands")
-        # Get console width and create separator line
-        console_width = shutil.get_terminal_size().columns
-        separator = "-" * min(console_width, 80)  # Cap at 80 characters
-        print(separator)
-        
-        while True:
-            try:
-                user_input = input(f"\n{client.user_name}: ").strip()
-                if user_input.lower() in ['exit', 'quit']:
-                    print("Goodbye!")
-                    break
-                    
-                # Handle system commands directly
-                if user_input.startswith("/"):
-                    result = client.handle_system_command(user_input)
-                    # Check if it's an exit command
-                    if result == "EXIT_COMMAND":
-                        print("Goodbye!")
-                        break
-                    print(result)
-                    continue
-                
-                if not user_input:
-                    continue
-                    
-                # Handle system commands directly
-                if user_input.startswith("/"):
-                    client.handle_system_command(user_input)
-                    continue
-                    
-                response = client.chat_completion(user_input)
-                # Only print assistant name prefix and response for non-system commands
-                # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
-                if response and not args.stream:
-                    print(f"\n{client.assistant_name}: ", end="")
-                    print(response)
-                elif not response and not args.stream:
-                    print(f"\n{client.assistant_name}: ", end="")
-                
-            except KeyboardInterrupt:
-                print("\n\nGoodbye!")
-                break
-            except EOFError:
-                print("\nGoodbye!")
-                break
+        # Use simple terminal interface
+        main_simple(args)
 
 
 if __name__ == "__main__":
