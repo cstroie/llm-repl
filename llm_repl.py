@@ -442,8 +442,21 @@ def main_curses(stdscr, args):
             else:  # System messages
                 color = curses.color_pair(3)  # Yellow
             
-            # Wrap text to fit window width
-            wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
+            # Handle newlines in text by splitting into separate lines first
+            lines = text.split('\n')
+            wrapped_lines = []
+            for line in lines:
+                if line:  # Non-empty line
+                    wrapped_lines.extend(textwrap.wrap(f"{speaker}: {line}", width - 2))
+                else:  # Empty line (newline)
+                    wrapped_lines.append(f"{speaker}: ")  # Preserve empty lines
+            
+            # If there were no newlines, wrap the whole text as before
+            if len(wrapped_lines) == 0 and text:
+                wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
+            elif len(wrapped_lines) == 0 and not text:
+                wrapped_lines = [f"{speaker}: "]
+            
             for line in wrapped_lines:
                 if y < output_height:
                     try:
