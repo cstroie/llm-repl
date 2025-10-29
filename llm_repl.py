@@ -436,7 +436,7 @@ def main_curses(stdscr, args):
         
         # First, calculate the total number of display lines needed
         total_display_lines = 0
-        display_lines = []  # List of (speaker, line) tuples
+        display_lines = []  # List of (line, color) tuples
         
         for speaker, text in output_lines:
             # Determine color based on speaker
@@ -450,17 +450,25 @@ def main_curses(stdscr, args):
             # Handle newlines in text by splitting into separate lines first
             lines = text.split('\n')
             wrapped_lines = []
-            for line in lines:
-                if line:  # Non-empty line
-                    wrapped_lines.extend(textwrap.wrap(f"{speaker}: {line}", width - 2))
-                else:  # Empty line (newline)
-                    wrapped_lines.append(f"{speaker}: ")  # Preserve empty lines
             
-            # If there were no newlines, wrap the whole text as before
+            # Create prefix for first line and continuation prefix for subsequent lines
+            speaker_prefix = f"{speaker}: "
+            continuation_prefix = " " * len(speaker_prefix)
+            
+            for i, line in enumerate(lines):
+                if line:  # Non-empty line
+                    prefix = speaker_prefix if i == 0 else continuation_prefix
+                    # Wrap each line with appropriate prefix
+                    wrapped = textwrap.wrap(f"{prefix}{line}", width - 2)
+                    wrapped_lines.extend(wrapped)
+                else:  # Empty line (newline)
+                    wrapped_lines.append(speaker_prefix if i == 0 else continuation_prefix)
+            
+            # If there were no newlines, wrap the whole text with speaker prefix
             if len(wrapped_lines) == 0 and text:
-                wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
+                wrapped_lines = textwrap.wrap(f"{speaker_prefix}{text}", width - 2)
             elif len(wrapped_lines) == 0 and not text:
-                wrapped_lines = [f"{speaker}: "]
+                wrapped_lines = [speaker_prefix]
             
             # Add wrapped lines to display lines with their color
             for line in wrapped_lines:
