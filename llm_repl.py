@@ -304,7 +304,7 @@ Available commands:
         except Exception as e:
             return f"Error processing response: {str(e)}"
 
-    def _handle_streaming_response(self, response, stdscr=None, output_lines=None) -> str:
+    def _handle_streaming_response(self, response, stdscr=None, output_lines=None, update_display_func=None) -> str:
         """Handle streaming response from the LLM"""
         full_response = ""
         
@@ -337,7 +337,10 @@ Available commands:
                                     else:
                                         output_lines.append(("Assistant", content))
                                     # Update display through the update_display function in main_curses
-                                    stdscr.refresh()  # Refresh the screen to show updates
+                                    if update_display_func:
+                                        update_display_func()
+                                    else:
+                                        stdscr.refresh()  # Refresh the screen to show updates
                                 else:
                                     print(content, end="", flush=True)
                                     
@@ -556,7 +559,7 @@ def main_curses(stdscr, args):
                     response.raise_for_status()
                     
                     # Handle streaming response with GUI support
-                    client._handle_streaming_response(response, stdscr=output_win, output_lines=output_lines)
+                    client._handle_streaming_response(response, stdscr=output_win, output_lines=output_lines, update_display_func=update_display)
                     
                 except requests.exceptions.RequestException as e:
                     error_msg = f"Error connecting to LLM: {str(e)}"
