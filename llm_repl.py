@@ -109,9 +109,13 @@ class LLMClient:
         command = command[1:].strip()  # Remove the leading '/'
         
         if command == "models":
-            return self.list_models()
+            result = self.list_models()
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
         else:
-            return f"Unknown command: /{command}. Available commands: /models"
+            result = f"Unknown command: /{command}. Available commands: /models"
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
 
     def list_models(self) -> str:
         """List available models from the LLM API"""
@@ -318,7 +322,7 @@ def main():
                 
             print("\nAssistant: ", end="")
             response = client.chat_completion(user_input)
-            if not user_input.startswith("/"):  # Don't print response for system commands as they already print
+            if response:  # Only print if there's a response
                 print(response)
             
         except KeyboardInterrupt:
