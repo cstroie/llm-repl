@@ -433,17 +433,11 @@ def main_curses(stdscr, args):
         """Update the display with output lines"""
         output_win.clear()
         
-        # Calculate which lines to display based on scroll position
-        start_line = max(0, len(output_lines) - output_height + scroll_pos)
-        end_line = min(start_line + output_height, len(output_lines))
+        # First, calculate the total number of display lines needed
+        total_display_lines = 0
+        display_lines = []  # List of (speaker, line) tuples
         
-        # Display output lines
-        y = 0
-        for i in range(start_line, end_line):
-            if i >= len(output_lines):
-                break
-                
-            speaker, text = output_lines[i]
+        for speaker, text in output_lines:
             # Determine color based on speaker
             if speaker == client.user_name:
                 color = curses.color_pair(1)  # Green
@@ -467,13 +461,30 @@ def main_curses(stdscr, args):
             elif len(wrapped_lines) == 0 and not text:
                 wrapped_lines = [f"{speaker}: "]
             
+            # Add wrapped lines to display lines with their color
             for line in wrapped_lines:
-                if y < output_height:
-                    try:
-                        output_win.addstr(y, 0, line, color)
-                        y += 1
-                    except curses.error:
-                        pass  # Ignore if we go off screen
+                display_lines.append((line, color))
+                total_display_lines += 1
+        
+        # Calculate which display lines to show based on scroll position
+        # scroll_pos = 0 means scrolled to bottom (showing most recent messages)
+        # scroll_pos < 0 means scrolled up
+        start_line = max(0, total_display_lines - output_height + scroll_pos)
+        end_line = min(start_line + output_height, total_display_lines)
+        
+        # Display the calculated lines
+        y = 0
+        for i in range(start_line, end_line):
+            if i >= len(display_lines):
+                break
+                
+            line, color = display_lines[i]
+            if y < output_height:
+                try:
+                    output_win.addstr(y, 0, line, color)
+                    y += 1
+                except curses.error:
+                    pass  # Ignore if we go off screen
         
         output_win.refresh()
     
