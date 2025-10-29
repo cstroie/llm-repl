@@ -143,13 +143,19 @@ class LLMClient:
             
         self.add_to_history("user", user_input)
         
+        # Check if we're using Ollama (based on common Ollama patterns)
+        is_ollama = "ollama" in self.base_url.lower()
+        
         payload = {
             "model": self.model,
             "messages": self.get_messages(),
-            "tools": self.tool_definitions,
-            "tool_choice": "auto",
             "stream": self.stream
         }
+        
+        # Add tool parameters only if not using Ollama
+        if not is_ollama:
+            payload["tools"] = self.tool_definitions
+            payload["tool_choice"] = "auto"
         
         try:
             headers = {"Content-Type": "application/json"}
@@ -193,7 +199,11 @@ class LLMClient:
                                 self.add_to_history("tool", error_msg)
                     
                     # Get final response after tool calls
-                    return self.chat_completion("Please provide a final response based on the tool results.")
+                    # Add a safeguard to prevent infinite recursion
+                    if len(self.conversation_history) < 50:  # Limit recursion depth
+                        return self.chat_completion("Please provide a final response based on the tool results.")
+                    else:
+                        return "Reached maximum conversation length. Please rephrase your request."
                 else:
                     content = message["content"]
                     self.add_to_history("assistant", content)
