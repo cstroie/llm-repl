@@ -520,7 +520,7 @@ def main_curses(stdscr, args):
     scroll_pos = 0
     
     # Add welcome message
-    output_lines.append(("System", f"LLM Client connected to {args.url} using model {args.model}"))
+    output_lines.append(("System", f"Connected to {args.url} using model {args.model}"))
     if args.stream:
         output_lines.append(("System", "Streaming enabled"))
     if args.tools:
@@ -530,19 +530,22 @@ def main_curses(stdscr, args):
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
     
     # Helper function to split text at word boundaries
-    def split_at_word_boundaries(text, width):
+    def split_at_word_boundaries(text, width, first_prefix = "", continuation_prefix = ""):
         lines = []
+        prefix = first_prefix
+        wrap_width = width - len(prefix)
         # Handle existing line breaks first
         for line in text.split('\n'):
-            while len(line) > width:
+            while len(line) > wrap_width:
                 # Try to split at word boundary
-                split_pos = line.rfind(' ', 0, width)
+                split_pos = line.rfind(' ', 0, wrap_width)
                 if split_pos == -1:
                     # No word boundary found, split at character boundary
-                    split_pos = width
-                lines.append(line[:split_pos])
+                    split_pos = wrap_width
+                lines.append(f"{prefix}{line[:split_pos]}")
+                prefix = continuation_prefix
                 line = line[split_pos:].lstrip()
-            lines.append(line)
+            lines.append(f"{prefix}{line}")
         return lines
 
     def update_display():
@@ -562,33 +565,12 @@ def main_curses(stdscr, args):
             else:  # System messages
                 color = curses.color_pair(3)  # Yellow
             
-            # Handle newlines in text by splitting into separate lines first
-            lines = text.split('\n')
-            wrapped_lines = []
-            
             # Create prefix for first line and continuation prefix for subsequent lines
             speaker_prefix = f"{speaker}: "
             continuation_prefix = " " * len(speaker_prefix)
             
-            for i, line in enumerate(lines):
-                if line:  # Non-empty line
-                    prefix = speaker_prefix if i == 0 else continuation_prefix
-                    # Wrap each line with appropriate prefix
-                    wrapped = split_at_word_boundaries(f"{prefix}{line}", width - 2)
-                    wrapped_lines.extend(wrapped)
-                else:  # Empty line (newline)
-                    wrapped_lines.append(speaker_prefix if i == 0 else continuation_prefix)
-            
-            # If there were no newlines, wrap the whole text with speaker prefix
-            if len(wrapped_lines) == 0 and text:
-                # Wrap the text with speaker prefix on first line and continuation prefix on subsequent lines
-                lines = split_at_word_boundaries(text, width - 2 - len(speaker_prefix))
-                if lines:
-                    wrapped_lines.append(f"{speaker_prefix}{lines[0]}")
-                    for line in lines[1:]:
-                        wrapped_lines.append(f"{continuation_prefix}{line}")
-            elif len(wrapped_lines) == 0 and not text:
-                wrapped_lines = [speaker_prefix]
+            # Split text into wrapped lines
+            wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
             
             # Add wrapped lines to display lines with their color
             for line in wrapped_lines:
