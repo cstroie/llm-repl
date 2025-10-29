@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import argparse
+from http import client
 import json
 import requests
 import sys
@@ -139,7 +140,7 @@ class LLMClient:
         messages.extend(self.conversation_history)
         return messages
 
-    def handle_system_command(self, command: str) -> str:
+    def handle_command(self, command: str) -> str:
         """Handle system commands that start with '/'"""
         command_parts = command[1:].strip().split(maxsplit=1)  # Remove the leading '/' and split
         command_name = command_parts[0]
@@ -227,17 +228,15 @@ Available commands:
         except Exception as e:
             return f"Error processing models response: {str(e)}"
 
-    def chat_completion(self, user_input: str) -> str:
+    def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
         """Get completion from LLM"""
-        # Check if it's a system command
-        if user_input.startswith("/"):
-            return self.handle_system_command(user_input)
-            
+        # Add user message to history
         self.add_to_history("user", user_input)
         
         # Check if we're using Ollama (based on common Ollama patterns)
         is_ollama = "ollama" in self.base_url.lower()
-        
+
+        # Prepare payload
         payload = {
             "model": self.model,
             "messages": self.get_messages(),
@@ -249,6 +248,7 @@ Available commands:
             payload["tools"] = self.tool_definitions
             payload["tool_choice"] = "auto"
         
+        # Make the request
         try:
             headers = {"Content-Type": "application/json"}
             if self.api_key:
@@ -263,7 +263,8 @@ Available commands:
             response.raise_for_status()
             
             if self.stream:
-                return self._handle_streaming_response(response)
+                #return self._handle_streaming_response(response)
+                return self._handle_streaming_response(response, stdscr=stdscr, output_lines=output_lines, update_display_func=update_display)
             else:
                 data = response.json()
                 
@@ -401,7 +402,7 @@ def main_curses(stdscr, args):
     
     # Create windows
     title_win = curses.newwin(1, width, 0, 0)
-    output_height = height - 3  # Leave space for title and status lines
+    output_height = height - 3
     output_win = curses.newwin(output_height, width, 1, 0)
     output_win.scrollok(True)
     status_win = curses.newwin(1, width, height - 2, 0)
@@ -425,7 +426,7 @@ def main_curses(stdscr, args):
         output_lines.append(("System", "Streaming enabled"))
     if args.tools:
         output_lines.append(("System", "Tools enabled"))
-    output_lines.append(("System", "Type 'exit' or 'quit' to end the session"))
+    output_lines.append(("System", "Type '/exit' or '/quit' to end the session"))
     output_lines.append(("System", "Use /help to show available commands"))
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
     
@@ -491,7 +492,7 @@ def main_curses(stdscr, args):
     def update_title():
         """Update the title bar"""
         title_win.clear()
-        title_text = f" LLM Client - {client.assistant_name} "
+        title_text = f" LLM REPL - {client.assistant_name} "
         # Ensure the text fits within the window
         if len(title_text) < width:
             # Pad the title text to fill the entire width
@@ -568,21 +569,14 @@ def main_curses(stdscr, args):
         input_win.clear()
         input_win.refresh()
         
-        # Process input
-        if user_input.lower() in ['exit', 'quit']:
-            output_lines.append(("System", "Goodbye!"))
-            update_display()
-            update_status("Goodbye!")
-            input_win.getch()  # Wait for keypress before exit
-            break
-            
+        # Process input         
         if not user_input:
             continue
             
-        # Handle system commands
+        # Handle commands
         if user_input.startswith("/"):
-            # Handle system commands and display output
-            result = client.handle_system_command(user_input)
+            # Handle commands and display output
+            result = client.handle_command(user_input)
             # Check if it's an exit command
             if result == "EXIT_COMMAND":
                 output_lines.append(("System", "Goodbye!"))
@@ -611,40 +605,9 @@ def main_curses(stdscr, args):
             input_win.refresh()
         
             # Get response from LLM
-            if args.stream:
-                # For streaming, we need to handle it specially
-                client.add_to_history("user", user_input)
-                
-                # Check if we're using Ollama (based on common Ollama patterns)
-                is_ollama = "ollama" in args.url.lower()
-                
-                payload = {
-                    "model": args.model,
-                    "messages": client.get_messages(),
-                    "stream": args.stream
-                }
-                
-                # Add tool parameters only if tools are enabled and not using Ollama
-                if args.tools and not is_ollama:
-                    payload["tools"] = client.tool_definitions
-                    payload["tool_choice"] = "auto"
-                
+            if args.stream:           
                 try:
-                    headers = {"Content-Type": "application/json"}
-                    if args.key:
-                        headers["Authorization"] = f"Bearer {args.key}"
-                        
-                    response = requests.post(
-                        f"{args.url.rstrip('/')}/chat/completions",
-                        headers=headers,
-                        json=payload,
-                        stream=args.stream
-                    )
-                    response.raise_for_status()
-                    
-                    # Handle streaming response with GUI support
-                    client._handle_streaming_response(response, stdscr=output_win, output_lines=output_lines, update_display_func=update_display)
-                    
+                    response = client.chat_completion(user_input, stdscr=output_win, output_lines=output_lines, update_display=update_display)
                 except requests.exceptions.RequestException as e:
                     error_msg = f"Error connecting to LLM: {str(e)}"
                     output_lines.append(("System", error_msg))
@@ -656,12 +619,12 @@ def main_curses(stdscr, args):
             else:
                 response = client.chat_completion(user_input)
                 # For streaming, the response is already handled in _handle_streaming_response
-                if not args.stream and response:
+                if response:
                     output_lines.append((client.assistant_name, response))
                     # Reset scroll to bottom when new message is added
                     scroll_pos = 0
                     update_display()
-                elif not args.stream:
+                else:
                     output_lines.append((client.assistant_name, ""))
                     # Reset scroll to bottom when new message is added
                     scroll_pos = 0
@@ -692,11 +655,15 @@ def main_terminal(args):
     
     while True:
         try:
+            # Get user input
             user_input = input(f"\n{client.user_name}: ").strip()
+            # Skip empty input
+            if not user_input:
+                continue
             
             # Handle system commands directly
             if user_input.startswith("/"):
-                result = client.handle_system_command(user_input)
+                result = client.handle_command(user_input)
                 # Check if it's an exit command
                 if result == "EXIT_COMMAND":
                     print("Goodbye!")
@@ -704,17 +671,11 @@ def main_terminal(args):
                 print(result)
                 continue
             
-            if not user_input:
-                continue
-                
-            # Handle system commands directly
-            if user_input.startswith("/"):
-                client.handle_system_command(user_input)
-                continue
-                
+            # Get response from LLM
             response = client.chat_completion(user_input)
+            # FIXME: the name is not printed for streaming mode
             # Only print assistant name prefix and response for non-system commands
-            # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
+            # Skip printing if streaming is enabled (already printed)
             if response and not args.stream:
                 print(f"\n{client.assistant_name}: ", end="")
                 print(response)
