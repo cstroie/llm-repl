@@ -25,6 +25,7 @@ import sys
 import datetime
 import getpass
 import re
+import shutil
 from typing import List, Dict, Any
 import curses
 import textwrap
@@ -626,7 +627,10 @@ def main():
         print(f"Assistant: {client.assistant_name}")
         print("Type 'exit' or 'quit' to end the session")
         print("Use /help to show available commands")
-        print("-" * 50)
+        # Get console width and create separator line
+        console_width = shutil.get_terminal_size().columns
+        separator = "-" * min(console_width, 80)  # Cap at 80 characters
+        print(separator)
         
         while True:
             try:
