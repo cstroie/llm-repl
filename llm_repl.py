@@ -511,6 +511,7 @@ def main_curses(stdscr, args):
             
         
             
+            
             # Handle system commands (they print directly)
             client.handle_system_command(user_input)
             # Clear typing indicator
@@ -518,6 +519,12 @@ def main_curses(stdscr, args):
             input_win.addstr(0, 0, "> ")
             input_win.refresh()
         else:
+            # Add user input to output and redisplay
+            output_lines.append((client.user_name, user_input))
+            # Reset scroll to bottom when new message is added
+            scroll_pos = 0
+            update_display()
+            
             # Show "Assistant is typing..." indicator
             input_win.addstr(0, 0, f"{client.assistant_name} is typing...")
             input_win.refresh()
