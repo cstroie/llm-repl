@@ -418,8 +418,8 @@ def main_curses(stdscr, args):
     output_win.scrollok(True)
     input_win = curses.newwin(1, width, height - 1, 0)
     
-    # Hide cursor
-    curses.curs_set(0)
+    # Show cursor
+    curses.curs_set(1)
     
     # Initialize client
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
