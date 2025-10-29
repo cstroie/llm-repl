@@ -289,9 +289,10 @@ Available commands:
         self.add_to_history("user", user_input)
         
         # Check if we're using Ollama (based on common Ollama patterns)
+        # Ollama has limited tool support, so we disable tools for Ollama endpoints
         is_ollama = "ollama" in self.base_url.lower()
 
-        # Prepare payload
+        # Prepare payload for the LLM API request
         payload = {
             "model": self.model,
             "messages": self.get_messages(),
@@ -299,6 +300,7 @@ Available commands:
         }
         
         # Add tool parameters only if tools are enabled and not using Ollama
+        # This ensures compatibility with APIs that support the OpenAI tools format
         if self.tools_enabled and not is_ollama:
             payload["tools"] = self.tool_definitions
             payload["tool_choice"] = "auto"
@@ -328,20 +330,23 @@ Available commands:
                 # Check if the model wants to call a tool
                 if "tool_calls" in message and self.tools_enabled:
                     tool_calls = message["tool_calls"]
-                    # Add the assistant's response to history
+                    # Add the assistant's response to history (may be empty if only tool calls)
                     self.add_to_history("assistant", message["content"] if message["content"] else "")
                     
-                    # Process tool calls
+                    # Process each tool call requested by the model
                     for tool_call in tool_calls:
                         function_name = tool_call["function"]["name"]
+                        # Parse the function arguments from JSON string
                         function_args = json.loads(tool_call["function"]["arguments"])
                         
+                        # Execute the tool if it exists
                         if function_name in self.tools:
                             try:
                                 result = self.tools[function_name](**function_args)
-                                # Add tool response to history
+                                # Add tool response to history for context in next call
                                 self.add_to_history("tool", f"Tool {function_name} result: {result}")
                             except Exception as e:
+                                # Handle tool execution errors gracefully
                                 error_msg = f"Error calling {function_name}: {str(e)}"
                                 self.add_to_history("tool", error_msg)
                     
@@ -533,6 +538,9 @@ def main_curses(stdscr, args):
         """
         Split text at word boundaries to fit within specified width.
         
+        This function handles text wrapping while preserving existing line breaks
+        and applying appropriate prefixes to first and continuation lines.
+        
         Args:
             text (str): Text to split
             width (int): Maximum width for each line
@@ -540,22 +548,27 @@ def main_curses(stdscr, args):
             continuation_prefix (str): Prefix for continuation lines (default: "")
             
         Returns:
-            list: List of wrapped lines
+            list: List of wrapped lines with appropriate prefixes
         """
         lines = []
         prefix = first_prefix
         wrap_width = width - len(prefix)
         # Handle existing line breaks first
         for line in text.split('\n'):
+            # Continue wrapping the line until it fits within the width
             while len(line) > wrap_width:
-                # Try to split at word boundary
+                # Try to split at word boundary (last space before wrap_width)
                 split_pos = line.rfind(' ', 0, wrap_width)
                 if split_pos == -1:
                     # No word boundary found, split at character boundary
                     split_pos = wrap_width
+                # Add the wrapped line with current prefix
                 lines.append(f"{prefix}{line[:split_pos]}")
+                # Switch to continuation prefix for subsequent lines
                 prefix = continuation_prefix
+                # Process the remaining part of the line
                 line = line[split_pos:].lstrip()
+            # Add the final part of the line (or the whole line if it fits)
             lines.append(f"{prefix}{line}")
         return lines
 
@@ -590,8 +603,10 @@ def main_curses(stdscr, args):
         
         # Calculate which display lines to show based on scroll position
         # scroll_pos = 0 means scrolled to bottom (showing most recent messages)
-        # scroll_pos < 0 means scrolled up
+        # scroll_pos < 0 means scrolled up (showing older messages)
+        # start_line is the index of the first line to display
         start_line = max(0, total_display_lines - output_height + scroll_pos)
+        # end_line is the index after the last line to display
         end_line = min(start_line + output_height, total_display_lines)
         
         # Display the calculated lines
