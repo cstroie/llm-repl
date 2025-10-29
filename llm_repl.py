@@ -261,7 +261,6 @@ Available commands:
     def _handle_streaming_response(self, response) -> str:
         """Handle streaming response from the LLM"""
         full_response = ""
-        buffer = ""
         print()  # New line before streaming output
         
         for line in response.iter_lines():
@@ -270,9 +269,6 @@ Available commands:
                 if decoded_line.startswith("data: "):
                     data_str = decoded_line[6:]  # Remove "data: " prefix
                     if data_str == "[DONE]":
-                        # Print any remaining content in buffer
-                        if buffer:
-                            print(buffer, end="", flush=True)
                         break
                     
                     try:
@@ -281,26 +277,13 @@ Available commands:
                             delta = chunk_data["choices"][0].get("delta", {})
                             if "content" in delta:
                                 content = delta["content"]
-                                buffer += content
                                 full_response += content
-                                
-                                # Print complete words as they are formed, with periodic flushing
-                                while " " in buffer:
-                                    word, buffer = buffer.split(" ", 1)
-                                    print(word + " ", end="", flush=True)
-                                    
-                                # Periodically flush the buffer to avoid long delays
-                                if len(buffer) > 50:  # If buffer gets too long, flush it
-                                    print(buffer, end="", flush=True)
-                                    buffer = ""
+                                # Print content immediately as it arrives
+                                print(content, end="", flush=True)
                                     
                     except json.JSONDecodeError:
                         pass  # Skip invalid JSON lines
         
-        # Print any remaining content in buffer
-        if buffer:
-            print(buffer, end="", flush=True)
-            
         print()  # New line after streaming is complete
         self.add_to_history("assistant", full_response)
         return full_response
