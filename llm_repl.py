@@ -377,6 +377,11 @@ def main_curses(stdscr, args):
         user_input = stdscr.getstr(height - 1, 2, width - 3).decode('utf-8')
         curses.noecho()
         
+        # Clear input area immediately
+        stdscr.move(height - 1, 0)
+        stdscr.clrtoeol()
+        stdscr.refresh()
+        
         # Process input
         if user_input.lower() in ['exit', 'quit']:
             output_lines.append(("System", "Goodbye!"))
@@ -387,16 +392,31 @@ def main_curses(stdscr, args):
         if not user_input:
             continue
             
-        # Add user input to output
+        # Add user input to output and redisplay
         output_lines.append(("You", user_input))
+        client._update_display(stdscr, output_lines)
+        
+        # Show "Assistant is typing..." indicator
+        stdscr.addstr(height - 1, 0, "Assistant is typing...")
+        stdscr.refresh()
         
         # Process command/response
         if user_input.startswith("/"):
             # Handle system commands (they print directly)
             client.handle_system_command(user_input)
+            # Clear typing indicator
+            stdscr.move(height - 1, 0)
+            stdscr.clrtoeol()
+            stdscr.addstr(height - 1, 0, "> ")
+            stdscr.refresh()
         else:
             # Get response from LLM
             response = client.chat_completion(user_input)
+            # Clear typing indicator
+            stdscr.move(height - 1, 0)
+            stdscr.clrtoeol()
+            stdscr.addstr(height - 1, 0, "> ")
+            stdscr.refresh()
             # For streaming, the response is already handled in _handle_streaming_response
             if not args.stream and response:
                 output_lines.append(("Assistant", response))
