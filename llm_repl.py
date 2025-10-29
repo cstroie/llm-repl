@@ -23,6 +23,8 @@ import json
 import requests
 import sys
 import datetime
+import getpass
+import re
 from typing import List, Dict, Any
 import curses
 import textwrap
@@ -40,7 +42,13 @@ class LLMClient:
         self.context_size = min(context_size, 10)
         self.stream = stream
         self.tools_enabled = tools_enabled
-        self.user_name = "You"  # Default user name
+        # Use system username as default user name
+        try:
+            self.user_name = getpass.getuser()
+        except Exception:
+            self.user_name = "You"  # Fallback to default
+        # Use first alphanumeric part of model name as assistant name
+        self.assistant_name = re.sub(r'[^a-zA-Z0-9].*$', '', model) or "Assistant"
         self.conversation_history: List[Dict[str, str]] = []
         
         # Define available tools (only if tools are enabled)
@@ -311,8 +319,8 @@ Available commands:
         # For GUI mode, ensure we have a proper output structure
         if stdscr and output_lines is not None:
             # Add initial empty assistant line if needed
-            if not output_lines or output_lines[-1][0] != "Assistant":
-                output_lines.append(("Assistant", ""))
+            if not output_lines or output_lines[-1][0] != self.assistant_name:
+                output_lines.append((self.assistant_name, ""))
         
         for line in response.iter_lines():
             if line:
@@ -332,10 +340,10 @@ Available commands:
                                 # Print content immediately as it arrives
                                 if stdscr and output_lines is not None:
                                     # Append content to the last Assistant line
-                                    if output_lines and output_lines[-1][0] == "Assistant":
-                                        output_lines[-1] = ("Assistant", output_lines[-1][1] + content)
+                                    if output_lines and output_lines[-1][0] == self.assistant_name:
+                                        output_lines[-1] = (self.assistant_name, output_lines[-1][1] + content)
                                     else:
-                                        output_lines.append(("Assistant", content))
+                                        output_lines.append((self.assistant_name, content))
                                     # Update display through the update_display function in main_curses
                                     if update_display_func:
                                         update_display_func()
@@ -433,9 +441,9 @@ def main_curses(stdscr, args):
                 
             speaker, text = output_lines[i]
             # Determine color based on speaker
-            if speaker == "You":
+            if speaker == client.user_name:
                 color = curses.color_pair(1)  # Green
-            elif speaker == "Assistant":
+            elif speaker == client.assistant_name:
                 color = curses.color_pair(2)  # Cyan
             else:  # System messages
                 color = curses.color_pair(3)  # Yellow
@@ -501,19 +509,7 @@ def main_curses(stdscr, args):
         if not user_input:
             continue
             
-        # Add user input to output and redisplay
-        output_lines.append((client.user_name, user_input))
-        # Reset scroll to bottom when new message is added
-        scroll_pos = 0
-        update_display()
         
-        # Process command/response
-        if user_input.startswith("/"):
-            # Add user command to output
-            output_lines.append((client.user_name, user_input))
-            # Reset scroll to bottom when new message is added
-            scroll_pos = 0
-            update_display()
             
             # Handle system commands (they print directly)
             client.handle_system_command(user_input)
@@ -523,7 +519,7 @@ def main_curses(stdscr, args):
             input_win.refresh()
         else:
             # Show "Assistant is typing..." indicator
-            input_win.addstr(0, 0, "Assistant is typing...")
+            input_win.addstr(0, 0, f"{client.assistant_name} is typing...")
             input_win.refresh()
         
             # Get response from LLM
@@ -573,12 +569,12 @@ def main_curses(stdscr, args):
                 response = client.chat_completion(user_input)
                 # For streaming, the response is already handled in _handle_streaming_response
                 if not args.stream and response:
-                    output_lines.append(("Assistant", response))
+                    output_lines.append((client.assistant_name, response))
                     # Reset scroll to bottom when new message is added
                     scroll_pos = 0
                     update_display()
                 elif not args.stream:
-                    output_lines.append(("Assistant", ""))
+                    output_lines.append((client.assistant_name, ""))
                     # Reset scroll to bottom when new message is added
                     scroll_pos = 0
                     update_display()
@@ -608,6 +604,9 @@ def main():
         # Original terminal interface
         client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
         
+        # Initialize client
+        client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
+        
         if args.key:
             print(f"LLM Client connected to {args.url} using model {args.model} with API key")
         else:
@@ -616,6 +615,8 @@ def main():
             print("Streaming enabled")
         if args.tools:
             print("Tools enabled")
+        print(f"User: {client.user_name}")
+        print(f"Assistant: {client.assistant_name}")
         print("Type 'exit' or 'quit' to end the session")
         print("Use /help to show available commands")
         print("-" * 50)
@@ -631,13 +632,13 @@ def main():
                     continue
                     
                 response = client.chat_completion(user_input)
-                # Only print "Assistant: " prefix and response for non-system commands
+                # Only print assistant name prefix and response for non-system commands
                 # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
                 if not user_input.startswith("/") and response and not args.stream:
-                    print("\nAssistant: ", end="")
+                    print(f"\n{client.assistant_name}: ", end="")
                     print(response)
                 elif not user_input.startswith("/") and not response and not args.stream:
-                    print("\nAssistant: ", end="")
+                    print(f"\n{client.assistant_name}: ", end="")
                 
             except KeyboardInterrupt:
                 print("\n\nGoodbye!")
