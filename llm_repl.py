@@ -325,7 +325,11 @@ Available commands:
                                 full_response += content
                                 # Print content immediately as it arrives
                                 if stdscr and output_lines is not None:
-                                    output_lines.append(("Assistant", content))
+                                    # Append content to the last Assistant line or create new one
+                                    if output_lines and output_lines[-1][0] == "Assistant":
+                                        output_lines[-1] = ("Assistant", output_lines[-1][1] + content)
+                                    else:
+                                        output_lines.append(("Assistant", content))
                                     self._update_display(stdscr, output_lines)
                                 else:
                                     print(content, end="", flush=True)
@@ -364,41 +368,6 @@ Available commands:
         except Exception as e:
             return f"Error getting weather for {location}: {str(e)}"
 
-    def _update_display(self, stdscr, output_lines, scroll_pos=0):
-        """Update the display with output lines"""
-        stdscr.clear()
-        height, width = stdscr.getmaxyx()
-        
-        # Calculate which lines to display based on scroll position
-        start_line = scroll_pos
-        end_line = min(start_line + (height - 2), len(output_lines))
-        
-        # Display output lines
-        y = 0
-        for i in range(start_line, end_line):
-            if i >= len(output_lines):
-                break
-                
-            speaker, text = output_lines[i]
-            # Determine color based on speaker
-            if speaker == "You":
-                color = curses.color_pair(1)  # Green
-            elif speaker == "Assistant":
-                color = curses.color_pair(2)  # Cyan
-            else:  # System messages
-                color = curses.color_pair(3)  # Yellow
-            
-            # Wrap text to fit window width
-            wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
-            for line in wrapped_lines:
-                if y < height - 2:  # Leave space for input line
-                    try:
-                        stdscr.addstr(y, 0, line, color)
-                        y += 1
-                    except curses.error:
-                        pass  # Ignore if we go off screen
-        
-        stdscr.refresh()
 
 
 def main_curses(stdscr, args):
@@ -549,10 +518,6 @@ def main_curses(stdscr, args):
             
             # Get response from LLM
             response = client.chat_completion(user_input)
-            # Clear typing indicator
-            input_win.clear()
-            input_win.addstr(0, 0, "> ")
-            input_win.refresh()
             # For streaming, the response is already handled in _handle_streaming_response
             if not args.stream and response:
                 output_lines.append(("Assistant", response))
@@ -564,6 +529,10 @@ def main_curses(stdscr, args):
                 # Reset scroll to bottom when new message is added
                 scroll_pos = 0
                 update_display()
+            # Clear typing indicator (moved after processing)
+            input_win.clear()
+            input_win.addstr(0, 0, "> ")
+            input_win.refresh()
 
 
 def main():
