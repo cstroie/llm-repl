@@ -576,6 +576,9 @@ def main_curses(stdscr, args):
             input_win.getch()  # Wait for keypress before exit
             break
             
+        if not user_input:
+            continue
+            
         # Handle system commands
         if user_input.startswith("/"):
             # Handle system commands and display output
@@ -587,23 +590,6 @@ def main_curses(stdscr, args):
                 update_status("Goodbye!")
                 input_win.getch()  # Wait for keypress before exit
                 break
-            output_lines.append(("System", result))
-            # Reset scroll to bottom when new message is added
-            scroll_pos = 0
-            update_display()
-            update_status()  # Update status in case settings changed
-            # Clear typing indicator
-            input_win.clear()
-            input_win.addstr(0, 0, "> ")
-            input_win.refresh()
-            
-        if not user_input:
-            continue
-            
-        # Handle system commands
-        if user_input.startswith("/"):
-            # Handle system commands and display output
-            result = client.handle_system_command(user_input)
             output_lines.append(("System", result))
             # Reset scroll to bottom when new message is added
             scroll_pos = 0
