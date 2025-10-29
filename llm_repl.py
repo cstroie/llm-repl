@@ -308,6 +308,12 @@ Available commands:
         """Handle streaming response from the LLM"""
         full_response = ""
         
+        # For GUI mode, ensure we have a proper output structure
+        if stdscr and output_lines is not None:
+            # Add initial empty assistant line if needed
+            if not output_lines or output_lines[-1][0] != "Assistant":
+                output_lines.append(("Assistant", ""))
+        
         for line in response.iter_lines():
             if line:
                 decoded_line = line.decode('utf-8')
@@ -325,7 +331,7 @@ Available commands:
                                 full_response += content
                                 # Print content immediately as it arrives
                                 if stdscr and output_lines is not None:
-                                    # Append content to the last Assistant line or create new one
+                                    # Append content to the last Assistant line
                                     if output_lines and output_lines[-1][0] == "Assistant":
                                         output_lines[-1] = ("Assistant", output_lines[-1][1] + content)
                                     else:
@@ -515,7 +521,7 @@ def main_curses(stdscr, args):
             # Show "Assistant is typing..." indicator
             input_win.addstr(0, 0, "Assistant is typing...")
             input_win.refresh()
-            
+        
             # Get response from LLM
             response = client.chat_completion(user_input)
             # For streaming, the response is already handled in _handle_streaming_response
