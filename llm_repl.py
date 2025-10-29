@@ -336,7 +336,8 @@ Available commands:
                                         output_lines[-1] = ("Assistant", output_lines[-1][1] + content)
                                     else:
                                         output_lines.append(("Assistant", content))
-                                    self._update_display(stdscr, output_lines)
+                                    # Update display through the update_display function in main_curses
+                                    stdscr.refresh()  # Refresh the screen to show updates
                                 else:
                                     print(content, end="", flush=True)
                                     
@@ -523,18 +524,61 @@ def main_curses(stdscr, args):
             input_win.refresh()
         
             # Get response from LLM
-            response = client.chat_completion(user_input)
-            # For streaming, the response is already handled in _handle_streaming_response
-            if not args.stream and response:
-                output_lines.append(("Assistant", response))
-                # Reset scroll to bottom when new message is added
-                scroll_pos = 0
-                update_display()
-            elif not args.stream:
-                output_lines.append(("Assistant", ""))
-                # Reset scroll to bottom when new message is added
-                scroll_pos = 0
-                update_display()
+            if args.stream:
+                # For streaming, we need to handle it specially
+                client.add_to_history("user", user_input)
+                
+                # Check if we're using Ollama (based on common Ollama patterns)
+                is_ollama = "ollama" in args.url.lower()
+                
+                payload = {
+                    "model": args.model,
+                    "messages": client.get_messages(),
+                    "stream": args.stream
+                }
+                
+                # Add tool parameters only if tools are enabled and not using Ollama
+                if args.tools and not is_ollama:
+                    payload["tools"] = client.tool_definitions
+                    payload["tool_choice"] = "auto"
+                
+                try:
+                    headers = {"Content-Type": "application/json"}
+                    if args.key:
+                        headers["Authorization"] = f"Bearer {args.key}"
+                        
+                    response = requests.post(
+                        f"{args.url.rstrip('/')}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                        stream=args.stream
+                    )
+                    response.raise_for_status()
+                    
+                    # Handle streaming response with GUI support
+                    client._handle_streaming_response(response, stdscr=output_win, output_lines=output_lines)
+                    
+                except requests.exceptions.RequestException as e:
+                    error_msg = f"Error connecting to LLM: {str(e)}"
+                    output_lines.append(("System", error_msg))
+                    update_display()
+                except Exception as e:
+                    error_msg = f"Error processing response: {str(e)}"
+                    output_lines.append(("System", error_msg))
+                    update_display()
+            else:
+                response = client.chat_completion(user_input)
+                # For streaming, the response is already handled in _handle_streaming_response
+                if not args.stream and response:
+                    output_lines.append(("Assistant", response))
+                    # Reset scroll to bottom when new message is added
+                    scroll_pos = 0
+                    update_display()
+                elif not args.stream:
+                    output_lines.append(("Assistant", ""))
+                    # Reset scroll to bottom when new message is added
+                    scroll_pos = 0
+                    update_display()
             # Clear typing indicator (moved after processing)
             input_win.clear()
             input_win.addstr(0, 0, "> ")
