@@ -30,6 +30,9 @@ import textwrap
 
 class LLMClient:
     def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False):
+        # Set default system prompt if none provided
+        if not system_prompt:
+            system_prompt = "You are a concise chat bot. Provide brief, clear responses without unnecessary elaboration."
         self.base_url = base_url.rstrip('/')
         self.model = model
         self.api_key = api_key
