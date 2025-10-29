@@ -687,20 +687,13 @@ def main_terminal(args):
         print("Tools enabled")
     print(f"User: {client.user_name}")
     print(f"Assistant: {client.assistant_name}")
-    print("Type 'exit' or 'quit' to end the session")
+    print("Type '/exit' or '/quit' to end the session")
     print("Use /help to show available commands")
-    # Get console width and create separator line
-    console_width = shutil.get_terminal_size().columns
-    separator = "-" * min(console_width, 80)  # Cap at 80 characters
-    print(separator)
     
     while True:
         try:
             user_input = input(f"\n{client.user_name}: ").strip()
-            if user_input.lower() in ['exit', 'quit']:
-                print("Goodbye!")
-                break
-                
+            
             # Handle system commands directly
             if user_input.startswith("/"):
                 result = client.handle_system_command(user_input)
