@@ -574,7 +574,7 @@ def main_curses(stdscr, args):
                 if line:  # Non-empty line
                     prefix = speaker_prefix if i == 0 else continuation_prefix
                     # Wrap each line with appropriate prefix
-                    wrapped = textwrap.wrap(f"{prefix}{line}", width - 2)
+                    wrapped = split_at_word_boundaries(f"{prefix}{line}", width - 2)
                     wrapped_lines.extend(wrapped)
                 else:  # Empty line (newline)
                     wrapped_lines.append(speaker_prefix if i == 0 else continuation_prefix)
@@ -582,7 +582,7 @@ def main_curses(stdscr, args):
             # If there were no newlines, wrap the whole text with speaker prefix
             if len(wrapped_lines) == 0 and text:
                 # Wrap the text with speaker prefix on first line and continuation prefix on subsequent lines
-                lines = textwrap.wrap(text, width - 2 - len(speaker_prefix))
+                lines = split_at_word_boundaries(text, width - 2 - len(speaker_prefix))
                 if lines:
                     wrapped_lines.append(f"{speaker_prefix}{lines[0]}")
                     for line in lines[1:]:
