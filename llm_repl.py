@@ -145,7 +145,10 @@ class LLMClient:
         command_name = command_parts[0]
         command_arg = command_parts[1] if len(command_parts) > 1 else None
         
-        if command_name == "models":
+        if command_name == "exit" or command_name == "quit":
+            # Special command to exit - return special marker
+            return "EXIT_COMMAND"
+        elif command_name == "models":
             result = self.list_models()
             return result
         elif command_name == "model":
@@ -180,19 +183,21 @@ class LLMClient:
             result = self.show_help()
             return result
         else:
-            result = f"Unknown command: /{command_name}. Available commands: /help, /model, /models, /nick, /system, /url"
+            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /system, /url"
             return result
 
     def show_help(self) -> str:
         """Show available commands"""
         help_text = """
 Available commands:
+  /exit          - Exit the application
   /help          - Show this help message
   /model         - Show current model
   /model NAME    - Change to model NAME
   /models        - List available models
   /nick          - Show current nickname
   /nick NAME     - Change nickname to NAME
+  /quit          - Exit the application
   /system        - Show current system prompt
   /system PROMPT - Change system prompt to PROMPT
   /url           - Show current API URL
@@ -542,6 +547,27 @@ def main_curses(stdscr, args):
             input_win.getch()  # Wait for keypress before exit
             break
             
+        # Handle system commands
+        if user_input.startswith("/"):
+            # Handle system commands and display output
+            result = client.handle_system_command(user_input)
+            # Check if it's an exit command
+            if result == "EXIT_COMMAND":
+                output_lines.append(("System", "Goodbye!"))
+                update_display()
+                update_status("Goodbye!")
+                input_win.getch()  # Wait for keypress before exit
+                break
+            output_lines.append(("System", result))
+            # Reset scroll to bottom when new message is added
+            scroll_pos = 0
+            update_display()
+            update_status()  # Update status in case settings changed
+            # Clear typing indicator
+            input_win.clear()
+            input_win.addstr(0, 0, "> ")
+            input_win.refresh()
+            
         if not user_input:
             continue
             
@@ -678,6 +704,16 @@ def main():
                 if user_input.lower() in ['exit', 'quit']:
                     print("Goodbye!")
                     break
+                    
+                # Handle system commands directly
+                if user_input.startswith("/"):
+                    result = client.handle_system_command(user_input)
+                    # Check if it's an exit command
+                    if result == "EXIT_COMMAND":
+                        print("Goodbye!")
+                        break
+                    print(result)
+                    continue
                 
                 if not user_input:
                     continue
