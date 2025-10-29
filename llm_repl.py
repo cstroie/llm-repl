@@ -362,10 +362,11 @@ def main():
                 
             response = client.chat_completion(user_input)
             # Only print "Assistant: " prefix and response for non-system commands
-            if not user_input.startswith("/") and response:
+            # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
+            if not user_input.startswith("/") and response and not args.stream:
                 print("\nAssistant: ", end="")
                 print(response)
-            elif not user_input.startswith("/") and not response:
+            elif not user_input.startswith("/") and not response and not args.stream:
                 print("\nAssistant: ", end="")
             
         except KeyboardInterrupt:
