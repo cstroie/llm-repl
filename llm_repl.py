@@ -529,6 +529,22 @@ def main_curses(stdscr, args):
     output_lines.append(("System", "Use /help to show available commands"))
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
     
+    # Helper function to split text at word boundaries
+    def split_at_word_boundaries(text, width):
+        lines = []
+        # Handle existing line breaks first
+        for line in text.split('\n'):
+            while len(line) > width:
+                # Try to split at word boundary
+                split_pos = line.rfind(' ', 0, width)
+                if split_pos == -1:
+                    # No word boundary found, split at character boundary
+                    split_pos = width
+                lines.append(line[:split_pos])
+                line = line[split_pos:].lstrip()
+            lines.append(line)
+        return lines
+
     def update_display():
         """Update the display with output lines"""
         output_win.clear()
