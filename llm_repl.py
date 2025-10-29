@@ -630,7 +630,7 @@ def main():
         
         while True:
             try:
-                user_input = input("\nYou: ").strip()
+                user_input = input(f"\n{client.user_name}: ").strip()
                 if user_input.lower() in ['exit', 'quit']:
                     print("Goodbye!")
                     break
@@ -638,13 +638,18 @@ def main():
                 if not user_input:
                     continue
                     
+                # Handle system commands directly
+                if user_input.startswith("/"):
+                    client.handle_system_command(user_input)
+                    continue
+                    
                 response = client.chat_completion(user_input)
                 # Only print assistant name prefix and response for non-system commands
                 # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
-                if not user_input.startswith("/") and response and not args.stream:
+                if response and not args.stream:
                     print(f"\n{client.assistant_name}: ", end="")
                     print(response)
-                elif not user_input.startswith("/") and not response and not args.stream:
+                elif not response and not args.stream:
                     print(f"\n{client.assistant_name}: ", end="")
                 
             except KeyboardInterrupt:
