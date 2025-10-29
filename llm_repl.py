@@ -112,12 +112,16 @@ class LLMClient:
             result = self.list_models()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
+        elif command == "model":
+            result = f"Current model: {self.model}"
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
         elif command == "help":
             result = self.show_help()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
         else:
-            result = f"Unknown command: /{command}. Available commands: /help, /models"
+            result = f"Unknown command: /{command}. Available commands: /help, /model, /models"
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
 
@@ -126,6 +130,7 @@ class LLMClient:
         help_text = """
 Available commands:
   /help   - Show this help message
+  /model  - Show current model
   /models - List available models
         """.strip()
         return help_text
