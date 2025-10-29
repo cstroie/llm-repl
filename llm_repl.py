@@ -48,9 +48,9 @@ class LLMClient:
         try:
             self.user_name = getpass.getuser()
         except Exception:
-            self.user_name = "You"  # Fallback to default
+            self.user_name = "YOU"  # Fallback to default
         # Use first alphanumeric part of model name as assistant name
-        self.assistant_name = re.sub(r'[^a-zA-Z0-9].*$', '', model) or "Assistant"
+        self.assistant_name = re.sub(r'[^a-zA-Z0-9].*$', '', model) or "LLM"
         self.conversation_history: List[Dict[str, str]] = []
         
         # Define available tools (only if tools are enabled)
@@ -141,8 +141,9 @@ class LLMClient:
         return messages
 
     def handle_command(self, command: str) -> str:
-        """Handle system commands that start with '/'"""
-        command_parts = command[1:].strip().split(maxsplit=1)  # Remove the leading '/' and split
+        """Handle system commands that start with '/' """
+        # Remove the leading '/' and split into command and argument
+        command_parts = command[1:].strip().split(maxsplit=1)
         command_name = command_parts[0]
         command_arg = command_parts[1] if len(command_parts) > 1 else None
         
@@ -263,8 +264,7 @@ Available commands:
             response.raise_for_status()
             
             if self.stream:
-                #return self._handle_streaming_response(response)
-                return self._handle_streaming_response(response, stdscr=stdscr, output_lines=output_lines, update_display_func=update_display)
+                return self.handle_streaming_response(response, stdscr=stdscr, output_lines=output_lines, update_display_func=update_display)
             else:
                 data = response.json()
                 
@@ -312,7 +312,7 @@ Available commands:
         except Exception as e:
             return f"Error processing response: {str(e)}"
 
-    def _handle_streaming_response(self, response, stdscr=None, output_lines=None, update_display_func=None) -> str:
+    def handle_streaming_response(self, response, stdscr=None, output_lines=None, update_display_func=None) -> str:
         """Handle streaming response from the LLM"""
         full_response = ""
         
@@ -326,7 +326,8 @@ Available commands:
             if line:
                 decoded_line = line.decode('utf-8')
                 if decoded_line.startswith("data: "):
-                    data_str = decoded_line[6:]  # Remove "data: " prefix
+                    # Remove "data: " prefix
+                    data_str = decoded_line[6:]
                     if data_str == "[DONE]":
                         break
                     
@@ -353,7 +354,8 @@ Available commands:
                                     print(content, end="", flush=True)
                                     
                     except json.JSONDecodeError:
-                        pass  # Skip invalid JSON lines
+                        # Skip invalid JSON lines
+                        pass  
         
         if not (stdscr and output_lines is not None):
             print()  # New line after streaming is complete
@@ -631,7 +633,7 @@ def main_curses(stdscr, args):
                     update_display()
             else:
                 response = client.chat_completion(user_input)
-                # For streaming, the response is already handled in _handle_streaming_response
+                # For streaming, the response is already handled in handle_streaming_response
                 if response:
                     output_lines.append((client.assistant_name, response))
                     # Reset scroll to bottom when new message is added
