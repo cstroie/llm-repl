@@ -389,15 +389,18 @@ def main_curses(stdscr, args):
     curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)  # User messages
     curses.init_pair(2, curses.COLOR_CYAN, curses.COLOR_BLACK)   # Assistant messages
     curses.init_pair(3, curses.COLOR_YELLOW, curses.COLOR_BLACK) # System messages
+    curses.init_pair(4, curses.COLOR_WHITE, curses.COLOR_BLUE)   # Title/status bar
     
     # Get screen dimensions
     height, width = stdscr.getmaxyx()
     
     # Create windows
-    output_height = height - 2
-    output_win = curses.newwin(output_height, width, 0, 0)
+    title_win = curses.newwin(1, width, 0, 0)
+    output_height = height - 3  # Leave space for title and status lines
+    output_win = curses.newwin(output_height, width, 1, 0)
     output_win.scrollok(True)
-    input_win = curses.newwin(1, width, height - 1, 0)
+    input_win = curses.newwin(1, width, height - 2, 0)
+    status_win = curses.newwin(1, width, height - 1, 0)
     
     # Show cursor
     curses.curs_set(1)
@@ -415,6 +418,8 @@ def main_curses(stdscr, args):
     output_lines.append(("System", f"LLM Client connected to {args.url} using model {args.model}"))
     if args.stream:
         output_lines.append(("System", "Streaming enabled"))
+    if args.tools:
+        output_lines.append(("System", "Tools enabled"))
     output_lines.append(("System", "Type 'exit' or 'quit' to end the session"))
     output_lines.append(("System", "Use /help to show available commands"))
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
@@ -467,7 +472,26 @@ def main_curses(stdscr, args):
         
         output_win.refresh()
     
+    def update_title():
+        """Update the title bar"""
+        title_win.clear()
+        title_text = f" LLM Client - {client.assistant_name} "
+        title_win.addstr(0, 0, title_text[:width], curses.color_pair(4))
+        title_win.refresh()
+    
+    def update_status(status_text=""):
+        """Update the status bar"""
+        status_win.clear()
+        if status_text:
+            status_line = f" {status_text} "
+        else:
+            status_line = f" User: {client.user_name} | Model: {client.model} | Stream: {'ON' if args.stream else 'OFF'} | Tools: {'ON' if args.tools else 'OFF'} "
+        status_win.addstr(0, 0, status_line[:width], curses.color_pair(4))
+        status_win.refresh()
+    
     # Initial display
+    update_title()
+    update_status()
     update_display()
     
     # Main loop
@@ -510,6 +534,7 @@ def main_curses(stdscr, args):
         if user_input.lower() in ['exit', 'quit']:
             output_lines.append(("System", "Goodbye!"))
             update_display()
+            update_status("Goodbye!")
             input_win.getch()  # Wait for keypress before exit
             break
             
@@ -524,6 +549,7 @@ def main_curses(stdscr, args):
             # Reset scroll to bottom when new message is added
             scroll_pos = 0
             update_display()
+            update_status()  # Update status in case settings changed
             # Clear typing indicator
             input_win.clear()
             input_win.addstr(0, 0, "> ")
@@ -536,7 +562,7 @@ def main_curses(stdscr, args):
             update_display()
             
             # Show "Assistant is typing..." indicator
-            input_win.addstr(0, 0, f"{client.assistant_name} is typing...")
+            update_status(f"{client.assistant_name} is typing...")
             input_win.refresh()
         
             # Get response from LLM
@@ -596,6 +622,7 @@ def main_curses(stdscr, args):
                     scroll_pos = 0
                     update_display()
             # Clear typing indicator (moved after processing)
+            update_status()
             input_win.clear()
             input_win.addstr(0, 0, "> ")
             input_win.refresh()
