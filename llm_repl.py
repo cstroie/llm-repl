@@ -147,48 +147,41 @@ class LLMClient:
         
         if command_name == "models":
             result = self.list_models()
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
         elif command_name == "model":
             if command_arg:
                 self.model = command_arg
                 result = f"Model changed to: {self.model}"
             else:
                 result = f"Current model: {self.model}"
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
         elif command_name == "url":
             if command_arg:
                 self.base_url = command_arg.rstrip('/')
                 result = f"URL changed to: {self.base_url}"
             else:
                 result = f"Current URL: {self.base_url}"
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
         elif command_name == "nick":
             if command_arg:
                 self.user_name = command_arg
                 result = f"Nickname changed to: {self.user_name}"
             else:
                 result = f"Current nickname: {self.user_name}"
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
         elif command_name == "system":
             if command_arg:
                 self.system_prompt = command_arg
                 result = f"System prompt changed to: {self.system_prompt}"
             else:
                 result = f"Current system prompt: {self.system_prompt}"
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
         elif command_name == "help":
             result = self.show_help()
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
         else:
             result = f"Unknown command: /{command_name}. Available commands: /help, /model, /models, /nick, /system, /url"
-            print(result)  # Print directly for system commands
-            return ""  # Return empty string since we already printed
+            return result
 
     def show_help(self) -> str:
         """Show available commands"""
@@ -512,8 +505,12 @@ def main_curses(stdscr, args):
             
         # Handle system commands
         if user_input.startswith("/"):
-            # Handle system commands (they print directly)
-            client.handle_system_command(user_input)
+            # Handle system commands and display output
+            result = client.handle_system_command(user_input)
+            output_lines.append(("System", result))
+            # Reset scroll to bottom when new message is added
+            scroll_pos = 0
+            update_display()
             # Clear typing indicator
             input_win.clear()
             input_win.addstr(0, 0, "> ")
