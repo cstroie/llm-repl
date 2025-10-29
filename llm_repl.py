@@ -29,7 +29,7 @@ import textwrap
 
 
 class LLMClient:
-    def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False):
+    def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False, tools_enabled: bool = False):
         # Set default system prompt if none provided
         if not system_prompt:
             system_prompt = "You are a concise chat bot. Provide brief, clear responses without unnecessary elaboration."
@@ -39,76 +39,81 @@ class LLMClient:
         self.system_prompt = system_prompt
         self.context_size = min(context_size, 10)
         self.stream = stream
+        self.tools_enabled = tools_enabled
         self.user_name = "You"  # Default user name
         self.conversation_history: List[Dict[str, str]] = []
         
-        # Define available tools
-        self.tools = {
-            "fetch_web": self.fetch_web,
-            "date": self.get_date,
-            "time": self.get_time,
-            "weather": self.get_weather
-        }
-        
-        # Tool definitions for the LLM
-        self.tool_definitions = [
-            {
-                "type": "function",
-                "function": {
-                    "name": "fetch_web",
-                    "description": "Fetch content from a web URL",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "url": {
-                                "type": "string",
-                                "description": "The URL to fetch"
-                            }
-                        },
-                        "required": ["url"]
-                    }
-                }
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "date",
-                    "description": "Get the current date",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {}
-                    }
-                }
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "time",
-                    "description": "Get the current time",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {}
-                    }
-                }
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "weather",
-                    "description": "Get weather information for a location",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "location": {
-                                "type": "string",
-                                "description": "The location to get weather for"
-                            }
-                        },
-                        "required": ["location"]
-                    }
-                }
+        # Define available tools (only if tools are enabled)
+        if self.tools_enabled:
+            self.tools = {
+                "fetch_web": self.fetch_web,
+                "date": self.get_date,
+                "time": self.get_time,
+                "weather": self.get_weather
             }
-        ]
+            
+            # Tool definitions for the LLM
+            self.tool_definitions = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "fetch_web",
+                        "description": "Fetch content from a web URL",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "url": {
+                                    "type": "string",
+                                    "description": "The URL to fetch"
+                                }
+                            },
+                            "required": ["url"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "date",
+                        "description": "Get the current date",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "time",
+                        "description": "Get the current time",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "weather",
+                        "description": "Get weather information for a location",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "location": {
+                                    "type": "string",
+                                    "description": "The location to get weather for"
+                                }
+                            },
+                            "required": ["location"]
+                        }
+                    }
+                }
+            ]
+        else:
+            self.tools = {}
+            self.tool_definitions = []
 
     def add_to_history(self, role: str, content: str):
         """Add a message to conversation history"""
@@ -232,8 +237,8 @@ Available commands:
             "stream": self.stream
         }
         
-        # Add tool parameters only if not using Ollama
-        if not is_ollama:
+        # Add tool parameters only if tools are enabled and not using Ollama
+        if self.tools_enabled and not is_ollama:
             payload["tools"] = self.tool_definitions
             payload["tool_choice"] = "auto"
         
@@ -259,7 +264,7 @@ Available commands:
                 message = choice["message"]
                 
                 # Check if the model wants to call a tool
-                if "tool_calls" in message:
+                if "tool_calls" in message and self.tools_enabled:
                     tool_calls = message["tool_calls"]
                     # Add the assistant's response to history
                     self.add_to_history("assistant", message["content"] if message["content"] else "")
@@ -284,6 +289,11 @@ Available commands:
                         return self.chat_completion("Please provide a final response based on the tool results.")
                     else:
                         return "Reached maximum conversation length. Please rephrase your request."
+                elif "tool_calls" in message and not self.tools_enabled:
+                    # If tools are disabled but the model tries to call them, ignore and respond normally
+                    content = message["content"]
+                    self.add_to_history("assistant", content)
+                    return content
                 else:
                     content = message["content"]
                     self.add_to_history("assistant", content)
@@ -412,7 +422,7 @@ def main_curses(stdscr, args):
     curses.curs_set(0)
     
     # Initialize client
-    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
+    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
     
     # Output lines: (speaker, text)
     output_lines = []
@@ -564,6 +574,7 @@ def main():
     parser.add_argument("--system", default="", help="System prompt")
     parser.add_argument("--context", type=int, default=5, help="Context size (default: 5)")
     parser.add_argument("--stream", action="store_true", help="Enable streaming response")
+    parser.add_argument("--tools", action="store_true", help="Enable tool usage")
     parser.add_argument("--gui", action="store_true", help="Use curses-based GUI interface")
     
     args = parser.parse_args()
@@ -573,7 +584,7 @@ def main():
         curses.wrapper(main_curses, args)
     else:
         # Original terminal interface
-        client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
+        client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
         
         if args.key:
             print(f"LLM Client connected to {args.url} using model {args.model} with API key")
@@ -581,6 +592,8 @@ def main():
             print(f"LLM Client connected to {args.url} using model {args.model}")
         if args.stream:
             print("Streaming enabled")
+        if args.tools:
+            print("Tools enabled")
         print("Type 'exit' or 'quit' to end the session")
         print("Use /help to show available commands")
         print("-" * 50)
