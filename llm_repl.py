@@ -466,7 +466,12 @@ def main_curses(stdscr, args):
             
             # If there were no newlines, wrap the whole text with speaker prefix
             if len(wrapped_lines) == 0 and text:
-                wrapped_lines = textwrap.wrap(f"{speaker_prefix}{text}", width - 2)
+                # Wrap the text with speaker prefix on first line and continuation prefix on subsequent lines
+                lines = textwrap.wrap(text, width - 2 - len(speaker_prefix))
+                if lines:
+                    wrapped_lines.append(f"{speaker_prefix}{lines[0]}")
+                    for line in lines[1:]:
+                        wrapped_lines.append(f"{continuation_prefix}{line}")
             elif len(wrapped_lines) == 0 and not text:
                 wrapped_lines = [speaker_prefix]
             
