@@ -333,10 +333,13 @@ def main():
             if not user_input:
                 continue
                 
-            print("\nAssistant: ", end="")
             response = client.chat_completion(user_input)
-            if response:  # Only print if there's a response
+            # Only print "Assistant: " prefix and response for non-system commands
+            if not user_input.startswith("/") and response:
+                print("\nAssistant: ", end="")
                 print(response)
+            elif not user_input.startswith("/") and not response:
+                print("\nAssistant: ", end="")
             
         except KeyboardInterrupt:
             print("\n\nGoodbye!")
