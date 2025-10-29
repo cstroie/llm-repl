@@ -106,22 +106,28 @@ class LLMClient:
 
     def handle_system_command(self, command: str) -> str:
         """Handle system commands that start with '/'"""
-        command = command[1:].strip()  # Remove the leading '/'
+        command_parts = command[1:].strip().split(maxsplit=1)  # Remove the leading '/' and split
+        command_name = command_parts[0]
+        command_arg = command_parts[1] if len(command_parts) > 1 else None
         
-        if command == "models":
+        if command_name == "models":
             result = self.list_models()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
-        elif command == "model":
-            result = f"Current model: {self.model}"
+        elif command_name == "model":
+            if command_arg:
+                self.model = command_arg
+                result = f"Model changed to: {self.model}"
+            else:
+                result = f"Current model: {self.model}"
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
-        elif command == "help":
+        elif command_name == "help":
             result = self.show_help()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
         else:
-            result = f"Unknown command: /{command}. Available commands: /help, /model, /models"
+            result = f"Unknown command: /{command_name}. Available commands: /help, /model, /models"
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
 
@@ -129,9 +135,10 @@ class LLMClient:
         """Show available commands"""
         help_text = """
 Available commands:
-  /help   - Show this help message
-  /model  - Show current model
-  /models - List available models
+  /help        - Show this help message
+  /model       - Show current model
+  /model NAME  - Change to model NAME
+  /models      - List available models
         """.strip()
         return help_text
 
