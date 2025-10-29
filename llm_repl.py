@@ -404,8 +404,8 @@ def main_curses(stdscr, args):
     output_height = height - 3  # Leave space for title and status lines
     output_win = curses.newwin(output_height, width, 1, 0)
     output_win.scrollok(True)
-    input_win = curses.newwin(1, width, height - 2, 0)
-    status_win = curses.newwin(1, width, height - 1, 0)
+    status_win = curses.newwin(1, width, height - 2, 0)
+    input_win = curses.newwin(1, width, height - 1, 0)
     
     # Show cursor
     curses.curs_set(1)
