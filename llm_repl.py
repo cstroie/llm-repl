@@ -529,8 +529,19 @@ def main_curses(stdscr, args):
     output_lines.append(("System", "Use /help to show available commands"))
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
     
-    # Helper function to split text at word boundaries
     def split_at_word_boundaries(text, width, first_prefix = "", continuation_prefix = ""):
+        """
+        Split text at word boundaries to fit within specified width.
+        
+        Args:
+            text (str): Text to split
+            width (int): Maximum width for each line
+            first_prefix (str): Prefix for the first line (default: "")
+            continuation_prefix (str): Prefix for continuation lines (default: "")
+            
+        Returns:
+            list: List of wrapped lines
+        """
         lines = []
         prefix = first_prefix
         wrap_width = width - len(prefix)
