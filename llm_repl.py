@@ -33,7 +33,21 @@ import textwrap
 
 
 class LLMClient:
+    """Client for interacting with LLM APIs supporting OpenAI protocol with tool usage capabilities."""
+    
     def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False, tools_enabled: bool = False):
+        """
+        Initialize the LLM client.
+        
+        Args:
+            base_url (str): Base URL for the LLM API
+            model (str): Model name to use
+            api_key (str): API key for authentication (default: "")
+            system_prompt (str): System prompt for the conversation (default: "")
+            context_size (int): Number of previous messages to keep in context (default: 5)
+            stream (bool): Enable streaming response (default: False)
+            tools_enabled (bool): Enable tool usage capabilities (default: False)
+        """
         # Set default system prompt if none provided
         if not system_prompt:
             system_prompt = "You are a concise chat bot. Provide brief, clear responses without unnecessary elaboration."
@@ -126,14 +140,25 @@ class LLMClient:
             self.tool_definitions = []
 
     def add_to_history(self, role: str, content: str):
-        """Add a message to conversation history"""
+        """
+        Add a message to conversation history.
+        
+        Args:
+            role (str): Role of the message sender (user, assistant, system, tool)
+            content (str): Content of the message
+        """
         self.conversation_history.append({"role": role, "content": content})
         # Keep only the last N messages
         if len(self.conversation_history) > self.context_size * 2:
             self.conversation_history = self.conversation_history[-(self.context_size * 2):]
 
     def get_messages(self) -> List[Dict[str, str]]:
-        """Get messages with system prompt"""
+        """
+        Get messages with system prompt.
+        
+        Returns:
+            List[Dict[str, str]]: List of messages including system prompt
+        """
         messages = []
         if self.system_prompt:
             messages.append({"role": "system", "content": self.system_prompt})
@@ -141,7 +166,15 @@ class LLMClient:
         return messages
 
     def handle_command(self, command: str) -> str:
-        """Handle system commands that start with '/' """
+        """
+        Handle system commands that start with '/'.
+        
+        Args:
+            command (str): Command string starting with '/'
+            
+        Returns:
+            str: Command result or "EXIT_COMMAND" for exit commands
+        """
         # Remove the leading '/' and split into command and argument
         command_parts = command[1:].strip().split(maxsplit=1)
         command_name = command_parts[0]
@@ -189,7 +222,12 @@ class LLMClient:
             return result
 
     def show_help(self) -> str:
-        """Show available commands"""
+        """
+        Show available commands.
+        
+        Returns:
+            str: Help text with available commands
+        """
         help_text = """
 Available commands:
   /exit          - Exit the application
@@ -208,7 +246,12 @@ Available commands:
         return help_text
 
     def list_models(self) -> str:
-        """List available models from the LLM API"""
+        """
+        List available models from the LLM API.
+        
+        Returns:
+            str: List of available models or error message
+        """
         try:
             headers = {"Content-Type": "application/json"}
             if self.api_key:
@@ -230,7 +273,18 @@ Available commands:
             return f"Error processing models response: {str(e)}"
 
     def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
-        """Get completion from LLM"""
+        """
+        Get completion from LLM.
+        
+        Args:
+            user_input (str): User input text
+            stdscr (any): Curses screen object for GUI mode (default: None)
+            output_lines (list): Output lines list for GUI mode (default: [])
+            update_display (callable): Display update function for GUI mode (default: None)
+            
+        Returns:
+            str: LLM response or error message
+        """
         # Add user message to history
         self.add_to_history("user", user_input)
         
@@ -313,7 +367,18 @@ Available commands:
             return f"Error processing response: {str(e)}"
 
     def handle_streaming_response(self, response, stdscr=None, output_lines=None, update_display_func=None) -> str:
-        """Handle streaming response from the LLM"""
+        """
+        Handle streaming response from the LLM.
+        
+        Args:
+            response: Streaming response object
+            stdscr (any): Curses screen object for GUI mode (default: None)
+            output_lines (list): Output lines list for GUI mode (default: None)
+            update_display_func (callable): Display update function for GUI mode (default: None)
+            
+        Returns:
+            str: Complete response text
+        """
         full_response = ""
         
         # For GUI mode, ensure we have a proper output structure
@@ -363,7 +428,15 @@ Available commands:
         return full_response
 
     def fetch_web(self, url: str) -> str:
-        """Fetch content from a URL"""
+        """
+        Fetch content from a URL.
+        
+        Args:
+            url (str): URL to fetch
+            
+        Returns:
+            str: Content from URL or error message
+        """
         try:
             response = requests.get(url, timeout=10)
             response.raise_for_status()
@@ -372,15 +445,33 @@ Available commands:
             return f"Error fetching {url}: {str(e)}"
 
     def get_date(self) -> str:
-        """Get current date"""
+        """
+        Get current date.
+        
+        Returns:
+            str: Current date in YYYY-MM-DD format
+        """
         return datetime.datetime.now().strftime("%Y-%m-%d")
 
     def get_time(self) -> str:
-        """Get current time"""
+        """
+        Get current time.
+        
+        Returns:
+            str: Current time in HH:MM:SS format
+        """
         return datetime.datetime.now().strftime("%H:%M:%S")
 
     def get_weather(self, location: str) -> str:
-        """Get weather for a location using wttr.in"""
+        """
+        Get weather for a location using wttr.in.
+        
+        Args:
+            location (str): Location to get weather for
+            
+        Returns:
+            str: Weather information or error message
+        """
         try:
             response = requests.get(f"https://wttr.in/{location}?format=3", timeout=10)
             response.raise_for_status()
@@ -391,7 +482,13 @@ Available commands:
 
 
 def main_curses(stdscr, args):
-    """Main function using curses for IRC-like interface"""
+    """
+    Main function using curses for IRC-like interface.
+    
+    Args:
+        stdscr: Curses screen object
+        args: Command line arguments
+    """
     # Initialize colors
     curses.start_color()
     curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)  # User messages
@@ -652,6 +749,12 @@ def main_curses(stdscr, args):
 
 
 def main_terminal(args):
+    """
+    Main function for terminal-based interface.
+    
+    Args:
+        args: Command line arguments
+    """
     # Original terminal interface
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
     
@@ -706,6 +809,7 @@ def main_terminal(args):
 
 
 def main():
+    """Main entry point for the LLM REPL client."""
     parser = argparse.ArgumentParser(description="REPL LLM Client")
     parser.add_argument("--url", required=True, help="Base URL for the LLM API")
     parser.add_argument("--model", required=True, help="Model name to use")
