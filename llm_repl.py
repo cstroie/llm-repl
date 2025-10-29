@@ -673,7 +673,7 @@ def main_curses(stdscr, args):
             input_win.refresh()
 
 
-def main_simple(args):
+def main_terminal(args):
     # Original terminal interface
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
     
@@ -753,8 +753,8 @@ def main():
         # Use curses interface
         curses.wrapper(main_curses, args)
     else:
-        # Use simple terminal interface
-        main_simple(args)
+        # Use terminal interface
+        main_terminal(args)
 
 
 if __name__ == "__main__":
