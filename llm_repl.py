@@ -24,6 +24,8 @@ import requests
 import sys
 import datetime
 from typing import List, Dict, Any
+import curses
+import textwrap
 
 
 class LLMClient:
@@ -258,10 +260,9 @@ Available commands:
         except Exception as e:
             return f"Error processing response: {str(e)}"
 
-    def _handle_streaming_response(self, response) -> str:
+    def _handle_streaming_response(self, response, stdscr=None, output_lines=None) -> str:
         """Handle streaming response from the LLM"""
         full_response = ""
-        print()  # New line before streaming output
         
         for line in response.iter_lines():
             if line:
@@ -279,12 +280,17 @@ Available commands:
                                 content = delta["content"]
                                 full_response += content
                                 # Print content immediately as it arrives
-                                print(content, end="", flush=True)
+                                if stdscr and output_lines is not None:
+                                    output_lines.append(("Assistant", content))
+                                    self._update_display(stdscr, output_lines)
+                                else:
+                                    print(content, end="", flush=True)
                                     
                     except json.JSONDecodeError:
                         pass  # Skip invalid JSON lines
         
-        print()  # New line after streaming is complete
+        if not (stdscr and output_lines is not None):
+            print()  # New line after streaming is complete
         self.add_to_history("assistant", full_response)
         return full_response
 
@@ -314,6 +320,89 @@ Available commands:
         except Exception as e:
             return f"Error getting weather for {location}: {str(e)}"
 
+    def _update_display(self, stdscr, output_lines):
+        """Update the display with output lines"""
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        
+        # Display output lines
+        y = 0
+        for speaker, text in output_lines:
+            # Wrap text to fit window width
+            wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
+            for line in wrapped_lines:
+                if y < height - 2:  # Leave space for input line
+                    try:
+                        stdscr.addstr(y, 0, line)
+                        y += 1
+                    except curses.error:
+                        pass  # Ignore if we go off screen
+        
+        stdscr.refresh()
+
+
+def main_curses(stdscr, args):
+    """Main function using curses for IRC-like interface"""
+    # Initialize colors
+    curses.start_color()
+    curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)  # User messages
+    curses.init_pair(2, curses.COLOR_CYAN, curses.COLOR_BLACK)   # Assistant messages
+    curses.init_pair(3, curses.COLOR_YELLOW, curses.COLOR_BLACK) # System messages
+    
+    # Initialize client
+    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
+    
+    # Output lines: (speaker, text)
+    output_lines = []
+    
+    # Add welcome message
+    output_lines.append(("System", f"LLM Client connected to {args.url} using model {args.model}"))
+    if args.stream:
+        output_lines.append(("System", "Streaming enabled"))
+    output_lines.append(("System", "Type 'exit' or 'quit' to end the session"))
+    output_lines.append(("System", "Use /help to show available commands"))
+    
+    # Main loop
+    while True:
+        # Display output
+        client._update_display(stdscr, output_lines)
+        
+        # Get input
+        height, width = stdscr.getmaxyx()
+        stdscr.addstr(height - 1, 0, "> ")
+        stdscr.refresh()
+        
+        # Get user input
+        curses.echo()
+        user_input = stdscr.getstr(height - 1, 2, width - 3).decode('utf-8')
+        curses.noecho()
+        
+        # Process input
+        if user_input.lower() in ['exit', 'quit']:
+            output_lines.append(("System", "Goodbye!"))
+            client._update_display(stdscr, output_lines)
+            stdscr.getch()  # Wait for keypress before exit
+            break
+            
+        if not user_input:
+            continue
+            
+        # Add user input to output
+        output_lines.append(("You", user_input))
+        
+        # Process command/response
+        if user_input.startswith("/"):
+            # Handle system commands (they print directly)
+            client.handle_system_command(user_input)
+        else:
+            # Get response from LLM
+            response = client.chat_completion(user_input)
+            # For streaming, the response is already handled in _handle_streaming_response
+            if not args.stream and response:
+                output_lines.append(("Assistant", response))
+            elif not args.stream:
+                output_lines.append(("Assistant", ""))
+
 
 def main():
     parser = argparse.ArgumentParser(description="REPL LLM Client")
@@ -323,46 +412,52 @@ def main():
     parser.add_argument("--system", default="", help="System prompt")
     parser.add_argument("--context", type=int, default=5, help="Context size (default: 5)")
     parser.add_argument("--stream", action="store_true", help="Enable streaming response")
+    parser.add_argument("--gui", action="store_true", help="Use curses-based GUI interface")
     
     args = parser.parse_args()
     
-    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
-    
-    if args.key:
-        print(f"LLM Client connected to {args.url} using model {args.model} with API key")
+    if args.gui:
+        # Use curses interface
+        curses.wrapper(main_curses, args)
     else:
-        print(f"LLM Client connected to {args.url} using model {args.model}")
-    if args.stream:
-        print("Streaming enabled")
-    print("Type 'exit' or 'quit' to end the session")
-    print("Use /help to show available commands")
-    print("-" * 50)
-    
-    while True:
-        try:
-            user_input = input("\nYou: ").strip()
-            if user_input.lower() in ['exit', 'quit']:
-                print("Goodbye!")
-                break
-            
-            if not user_input:
-                continue
+        # Original terminal interface
+        client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
+        
+        if args.key:
+            print(f"LLM Client connected to {args.url} using model {args.model} with API key")
+        else:
+            print(f"LLM Client connected to {args.url} using model {args.model}")
+        if args.stream:
+            print("Streaming enabled")
+        print("Type 'exit' or 'quit' to end the session")
+        print("Use /help to show available commands")
+        print("-" * 50)
+        
+        while True:
+            try:
+                user_input = input("\nYou: ").strip()
+                if user_input.lower() in ['exit', 'quit']:
+                    print("Goodbye!")
+                    break
                 
-            response = client.chat_completion(user_input)
-            # Only print "Assistant: " prefix and response for non-system commands
-            # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
-            if not user_input.startswith("/") and response and not args.stream:
-                print("\nAssistant: ", end="")
-                print(response)
-            elif not user_input.startswith("/") and not response and not args.stream:
-                print("\nAssistant: ", end="")
-            
-        except KeyboardInterrupt:
-            print("\n\nGoodbye!")
-            break
-        except EOFError:
-            print("\nGoodbye!")
-            break
+                if not user_input:
+                    continue
+                    
+                response = client.chat_completion(user_input)
+                # Only print "Assistant: " prefix and response for non-system commands
+                # Skip printing if streaming is enabled (already printed in _handle_streaming_response)
+                if not user_input.startswith("/") and response and not args.stream:
+                    print("\nAssistant: ", end="")
+                    print(response)
+                elif not user_input.startswith("/") and not response and not args.stream:
+                    print("\nAssistant: ", end="")
+                
+            except KeyboardInterrupt:
+                print("\n\nGoodbye!")
+                break
+            except EOFError:
+                print("\nGoodbye!")
+                break
 
 
 if __name__ == "__main__":
