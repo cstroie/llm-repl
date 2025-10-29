@@ -533,6 +533,13 @@ def main_curses(stdscr, args):
             input_win.clear()
             input_win.addstr(0, 0, "> ")
             input_win.refresh()
+        elif user_input.startswith("/"):
+            # Handle system commands (they print directly)
+            client.handle_system_command(user_input)
+            # Clear typing indicator
+            input_win.clear()
+            input_win.addstr(0, 0, "> ")
+            input_win.refresh()
         else:
             # Get response from LLM
             response = client.chat_completion(user_input)
