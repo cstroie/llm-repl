@@ -481,9 +481,18 @@ def main_curses(stdscr, args):
         """Update the title bar"""
         title_win.clear()
         title_text = f" LLM Client - {client.assistant_name} "
-        # Pad the title text to fill the entire width
-        padded_title = title_text.ljust(width)[:width]
-        title_win.addstr(0, 0, padded_title, curses.color_pair(4))
+        # Ensure the text fits within the window
+        if len(title_text) < width:
+            # Pad the title text to fill the entire width
+            padded_title = title_text.ljust(width)
+        else:
+            # Truncate if too long
+            padded_title = title_text[:width]
+        try:
+            title_win.addstr(0, 0, padded_title, curses.color_pair(4))
+        except curses.error:
+            # Fallback if addstr fails
+            pass
         title_win.refresh()
     
     def update_status(status_text=""):
@@ -493,9 +502,18 @@ def main_curses(stdscr, args):
             status_line = f" {status_text} "
         else:
             status_line = f" User: {client.user_name} | Model: {client.model} | Stream: {'ON' if args.stream else 'OFF'} | Tools: {'ON' if args.tools else 'OFF'} "
-        # Pad the status text to fill the entire width
-        padded_status = status_line.ljust(width)[:width]
-        status_win.addstr(0, 0, padded_status, curses.color_pair(4))
+        # Ensure the text fits within the window
+        if len(status_line) < width:
+            # Pad the status text to fill the entire width
+            padded_status = status_line.ljust(width)
+        else:
+            # Truncate if too long
+            padded_status = status_line[:width]
+        try:
+            status_win.addstr(0, 0, padded_status, curses.color_pair(4))
+        except curses.error:
+            # Fallback if addstr fails
+            pass
         status_win.refresh()
     
     # Initial display
@@ -676,9 +694,6 @@ def main():
         curses.wrapper(main_curses, args)
     else:
         # Original terminal interface
-        client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
-        
-        # Initialize client
         client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
         
         if args.key:
