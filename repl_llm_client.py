@@ -172,6 +172,7 @@ class LLMClient:
     def _handle_streaming_response(self, response) -> str:
         """Handle streaming response from the LLM"""
         full_response = ""
+        buffer = ""
         print()  # New line before streaming output
         
         for line in response.iter_lines():
@@ -180,6 +181,9 @@ class LLMClient:
                 if decoded_line.startswith("data: "):
                     data_str = decoded_line[6:]  # Remove "data: " prefix
                     if data_str == "[DONE]":
+                        # Print any remaining content in buffer
+                        if buffer:
+                            print(buffer, end="", flush=True)
                         break
                     
                     try:
@@ -188,11 +192,21 @@ class LLMClient:
                             delta = chunk_data["choices"][0].get("delta", {})
                             if "content" in delta:
                                 content = delta["content"]
-                                print(content, end="", flush=True)
+                                buffer += content
                                 full_response += content
+                                
+                                # Print complete words as they are formed
+                                while " " in buffer:
+                                    word, buffer = buffer.split(" ", 1)
+                                    print(word + " ", end="", flush=True)
+                                    
                     except json.JSONDecodeError:
                         pass  # Skip invalid JSON lines
         
+        # Print any remaining content in buffer
+        if buffer:
+            print(buffer, end="", flush=True)
+            
         print()  # New line after streaming is complete
         self.add_to_history("assistant", full_response)
         return full_response
