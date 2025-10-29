@@ -510,9 +510,8 @@ def main_curses(stdscr, args):
         if not user_input:
             continue
             
-        
-            
-            
+        # Handle system commands
+        if user_input.startswith("/"):
             # Handle system commands (they print directly)
             client.handle_system_command(user_input)
             # Clear typing indicator
