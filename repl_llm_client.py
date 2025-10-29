@@ -12,12 +12,13 @@ from typing import List, Dict, Any
 
 
 class LLMClient:
-    def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5):
+    def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False):
         self.base_url = base_url.rstrip('/')
         self.model = model
         self.api_key = api_key
         self.system_prompt = system_prompt
         self.context_size = min(context_size, 10)
+        self.stream = stream
         self.conversation_history: List[Dict[str, str]] = []
         
         # Define available tools
@@ -111,7 +112,8 @@ class LLMClient:
             "model": self.model,
             "messages": self.get_messages(),
             "tools": self.tool_definitions,
-            "tool_choice": "auto"
+            "tool_choice": "auto",
+            "stream": self.stream
         }
         
         try:
@@ -122,45 +124,78 @@ class LLMClient:
             response = requests.post(
                 f"{self.base_url}/chat/completions",
                 headers=headers,
-                json=payload
+                json=payload,
+                stream=self.stream
             )
             response.raise_for_status()
-            data = response.json()
             
-            choice = data["choices"][0]
-            message = choice["message"]
-            
-            # Check if the model wants to call a tool
-            if "tool_calls" in message:
-                tool_calls = message["tool_calls"]
-                # Add the assistant's response to history
-                self.add_to_history("assistant", message["content"] if message["content"] else "")
-                
-                # Process tool calls
-                for tool_call in tool_calls:
-                    function_name = tool_call["function"]["name"]
-                    function_args = json.loads(tool_call["function"]["arguments"])
-                    
-                    if function_name in self.tools:
-                        try:
-                            result = self.tools[function_name](**function_args)
-                            # Add tool response to history
-                            self.add_to_history("tool", f"Tool {function_name} result: {result}")
-                        except Exception as e:
-                            error_msg = f"Error calling {function_name}: {str(e)}"
-                            self.add_to_history("tool", error_msg)
-                
-                # Get final response after tool calls
-                return self.chat_completion("Please provide a final response based on the tool results.")
+            if self.stream:
+                return self._handle_streaming_response(response)
             else:
-                content = message["content"]
-                self.add_to_history("assistant", content)
-                return content
+                data = response.json()
+                
+                choice = data["choices"][0]
+                message = choice["message"]
+                
+                # Check if the model wants to call a tool
+                if "tool_calls" in message:
+                    tool_calls = message["tool_calls"]
+                    # Add the assistant's response to history
+                    self.add_to_history("assistant", message["content"] if message["content"] else "")
+                    
+                    # Process tool calls
+                    for tool_call in tool_calls:
+                        function_name = tool_call["function"]["name"]
+                        function_args = json.loads(tool_call["function"]["arguments"])
+                        
+                        if function_name in self.tools:
+                            try:
+                                result = self.tools[function_name](**function_args)
+                                # Add tool response to history
+                                self.add_to_history("tool", f"Tool {function_name} result: {result}")
+                            except Exception as e:
+                                error_msg = f"Error calling {function_name}: {str(e)}"
+                                self.add_to_history("tool", error_msg)
+                    
+                    # Get final response after tool calls
+                    return self.chat_completion("Please provide a final response based on the tool results.")
+                else:
+                    content = message["content"]
+                    self.add_to_history("assistant", content)
+                    return content
                 
         except requests.exceptions.RequestException as e:
             return f"Error connecting to LLM: {str(e)}"
         except Exception as e:
             return f"Error processing response: {str(e)}"
+
+    def _handle_streaming_response(self, response) -> str:
+        """Handle streaming response from the LLM"""
+        full_response = ""
+        print()  # New line before streaming output
+        
+        for line in response.iter_lines():
+            if line:
+                decoded_line = line.decode('utf-8')
+                if decoded_line.startswith("data: "):
+                    data_str = decoded_line[6:]  # Remove "data: " prefix
+                    if data_str == "[DONE]":
+                        break
+                    
+                    try:
+                        chunk_data = json.loads(data_str)
+                        if "choices" in chunk_data and len(chunk_data["choices"]) > 0:
+                            delta = chunk_data["choices"][0].get("delta", {})
+                            if "content" in delta:
+                                content = delta["content"]
+                                print(content, end="", flush=True)
+                                full_response += content
+                    except json.JSONDecodeError:
+                        pass  # Skip invalid JSON lines
+        
+        print()  # New line after streaming is complete
+        self.add_to_history("assistant", full_response)
+        return full_response
 
     def fetch_web(self, url: str) -> str:
         """Fetch content from a URL"""
@@ -196,15 +231,18 @@ def main():
     parser.add_argument("--key", default="", help="API key for authentication")
     parser.add_argument("--system", default="", help="System prompt")
     parser.add_argument("--context", type=int, default=5, help="Context size (default: 5)")
+    parser.add_argument("--stream", action="store_true", help="Enable streaming response")
     
     args = parser.parse_args()
     
-    client = LLMClient(args.url, args.model, args.key, args.system, args.context)
+    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
     
     if args.key:
         print(f"LLM Client connected to {args.url} using model {args.model} with API key")
     else:
         print(f"LLM Client connected to {args.url} using model {args.model}")
+    if args.stream:
+        print("Streaming enabled")
     print("Type 'exit' or 'quit' to end the session")
     print("-" * 50)
     
