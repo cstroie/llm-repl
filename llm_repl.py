@@ -396,9 +396,17 @@ def main_curses(stdscr, args):
     curses.init_pair(2, curses.COLOR_CYAN, curses.COLOR_BLACK)   # Assistant messages
     curses.init_pair(3, curses.COLOR_YELLOW, curses.COLOR_BLACK) # System messages
     
-    # Enable scrolling
-    stdscr.scrollok(True)
-    curses.curs_set(0)  # Hide cursor
+    # Get screen dimensions
+    height, width = stdscr.getmaxyx()
+    
+    # Create windows
+    output_height = height - 2
+    output_win = curses.newwin(output_height, width, 0, 0)
+    output_win.scrollok(True)
+    input_win = curses.newwin(1, width, height - 1, 0)
+    
+    # Hide cursor
+    curses.curs_set(0)
     
     # Initialize client
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream)
@@ -417,47 +425,85 @@ def main_curses(stdscr, args):
     output_lines.append(("System", "Use /help to show available commands"))
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
     
+    def update_display():
+        """Update the display with output lines"""
+        output_win.clear()
+        
+        # Calculate which lines to display based on scroll position
+        start_line = max(0, len(output_lines) - output_height + scroll_pos)
+        end_line = min(start_line + output_height, len(output_lines))
+        
+        # Display output lines
+        y = 0
+        for i in range(start_line, end_line):
+            if i >= len(output_lines):
+                break
+                
+            speaker, text = output_lines[i]
+            # Determine color based on speaker
+            if speaker == "You":
+                color = curses.color_pair(1)  # Green
+            elif speaker == "Assistant":
+                color = curses.color_pair(2)  # Cyan
+            else:  # System messages
+                color = curses.color_pair(3)  # Yellow
+            
+            # Wrap text to fit window width
+            wrapped_lines = textwrap.wrap(f"{speaker}: {text}", width - 2)
+            for line in wrapped_lines:
+                if y < output_height:
+                    try:
+                        output_win.addstr(y, 0, line, color)
+                        y += 1
+                    except curses.error:
+                        pass  # Ignore if we go off screen
+        
+        output_win.refresh()
+    
+    # Initial display
+    update_display()
+    
     # Main loop
     while True:
-        # Display output
-        client._update_display(stdscr, output_lines, scroll_pos)
-        
         # Get input
-        height, width = stdscr.getmaxyx()
-        stdscr.addstr(height - 1, 0, "> ")
-        stdscr.refresh()
+        input_win.clear()
+        input_win.addstr(0, 0, "> ")
+        input_win.refresh()
         
         # Get user input
         curses.echo()
-        user_input = stdscr.getstr(height - 1, 2, width - 3).decode('utf-8')
+        user_input = input_win.getstr(0, 2, width - 3).decode('utf-8')
         curses.noecho()
         
         # Handle scrolling keys
         if user_input == '\x1b[A':  # Up arrow
-            if scroll_pos > 0:
+            if scroll_pos > -(len(output_lines) - output_height):
                 scroll_pos -= 1
+                update_display()
             continue
         elif user_input == '\x1b[B':  # Down arrow
-            if scroll_pos < max(0, len(output_lines) - (height - 2)):
+            if scroll_pos < 0:
                 scroll_pos += 1
+                update_display()
             continue
         elif user_input == '\x1b[5~':  # Page Up
-            scroll_pos = max(0, scroll_pos - (height - 2))
+            scroll_pos = max(-(len(output_lines) - output_height), scroll_pos - output_height)
+            update_display()
             continue
         elif user_input == '\x1b[6~':  # Page Down
-            scroll_pos = min(max(0, len(output_lines) - (height - 2)), scroll_pos + (height - 2))
+            scroll_pos = min(0, scroll_pos + output_height)
+            update_display()
             continue
         
         # Clear input area immediately
-        stdscr.move(height - 1, 0)
-        stdscr.clrtoeol()
-        stdscr.refresh()
+        input_win.clear()
+        input_win.refresh()
         
         # Process input
         if user_input.lower() in ['exit', 'quit']:
             output_lines.append(("System", "Goodbye!"))
-            client._update_display(stdscr, output_lines, scroll_pos)
-            stdscr.getch()  # Wait for keypress before exit
+            update_display()
+            input_win.getch()  # Wait for keypress before exit
             break
             
         if not user_input:
@@ -466,45 +512,45 @@ def main_curses(stdscr, args):
         # Add user input to output and redisplay
         output_lines.append((client.user_name, user_input))
         # Reset scroll to bottom when new message is added
-        scroll_pos = max(0, len(output_lines) - (height - 2))
-        client._update_display(stdscr, output_lines, scroll_pos)
+        scroll_pos = 0
+        update_display()
         
         # Show "Assistant is typing..." indicator
-        stdscr.addstr(height - 1, 0, "Assistant is typing...")
-        stdscr.refresh()
+        input_win.addstr(0, 0, "Assistant is typing...")
+        input_win.refresh()
         
         # Process command/response
         if user_input.startswith("/"):
             # Add user command to output
             output_lines.append((client.user_name, user_input))
             # Reset scroll to bottom when new message is added
-            scroll_pos = max(0, len(output_lines) - (height - 2))
-            client._update_display(stdscr, output_lines, scroll_pos)
+            scroll_pos = 0
+            update_display()
             
             # Handle system commands (they print directly)
             client.handle_system_command(user_input)
             # Clear typing indicator
-            stdscr.move(height - 1, 0)
-            stdscr.clrtoeol()
-            stdscr.addstr(height - 1, 0, "> ")
-            stdscr.refresh()
+            input_win.clear()
+            input_win.addstr(0, 0, "> ")
+            input_win.refresh()
         else:
             # Get response from LLM
             response = client.chat_completion(user_input)
             # Clear typing indicator
-            stdscr.move(height - 1, 0)
-            stdscr.clrtoeol()
-            stdscr.addstr(height - 1, 0, "> ")
-            stdscr.refresh()
+            input_win.clear()
+            input_win.addstr(0, 0, "> ")
+            input_win.refresh()
             # For streaming, the response is already handled in _handle_streaming_response
             if not args.stream and response:
                 output_lines.append(("Assistant", response))
                 # Reset scroll to bottom when new message is added
-                scroll_pos = max(0, len(output_lines) - (height - 2))
+                scroll_pos = 0
+                update_display()
             elif not args.stream:
                 output_lines.append(("Assistant", ""))
                 # Reset scroll to bottom when new message is added
-                scroll_pos = max(0, len(output_lines) - (height - 2))
+                scroll_pos = 0
+                update_display()
 
 
 def main():
