@@ -112,10 +112,23 @@ class LLMClient:
             result = self.list_models()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
-        else:
-            result = f"Unknown command: /{command}. Available commands: /models"
+        elif command == "help":
+            result = self.show_help()
             print(result)  # Print directly for system commands
             return ""  # Return empty string since we already printed
+        else:
+            result = f"Unknown command: /{command}. Available commands: /help, /models"
+            print(result)  # Print directly for system commands
+            return ""  # Return empty string since we already printed
+
+    def show_help(self) -> str:
+        """Show available commands"""
+        help_text = """
+Available commands:
+  /help   - Show this help message
+  /models - List available models
+        """.strip()
+        return help_text
 
     def list_models(self) -> str:
         """List available models from the LLM API"""
@@ -307,7 +320,7 @@ def main():
     if args.stream:
         print("Streaming enabled")
     print("Type 'exit' or 'quit' to end the session")
-    print("Use /models to list available models")
+    print("Use /help to show available commands")
     print("-" * 50)
     
     while True:
