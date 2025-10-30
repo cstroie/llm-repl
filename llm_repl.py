@@ -1423,7 +1423,6 @@ Configuration File Support:
     parser.add_argument("--context", type=int, default=5, help="Context size (default: 5)")
     parser.add_argument("--stream", action="store_true", help="Enable streaming response")
     parser.add_argument("--tools", action="store_true", help="Enable tool usage")
-    parser.add_argument("--gui", action="store_true", help="Use curses-based GUI interface")
 
     args = parser.parse_args()
 
@@ -1443,7 +1442,6 @@ Configuration File Support:
     final_args['context'] = args.context if args.context != 5 or 'context' not in config else config['context']
     final_args['stream'] = args.stream or config.get('stream', False)
     final_args['tools'] = args.tools or config.get('tools', False)
-    final_args['gui'] = args.gui
 
     # Validate required arguments
     if not final_args['url']:
