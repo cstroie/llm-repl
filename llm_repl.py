@@ -1,6 +1,58 @@
 #!/usr/bin/env python3
 """
-LLM REPL - REPL LLM Client based on OpenAI protocol with tool support
+LLM REPL - Interactive Command Line Client for Large Language Models
+
+A feature-rich REPL (Read-Eval-Print Loop) client for interacting with Large Language 
+Models through a unified API interface. Supports multiple LLM providers including Ollama,
+OpenAI-compatible endpoints, and other APIs following the OpenAI protocol.
+
+Features:
+- Interactive terminal and GUI (curses) interfaces
+- Configuration file support with INI format
+- Tool/function calling capabilities (web fetching, weather, date/time)
+- Model management for Ollama (list, show, pull models)
+- Streaming responses for real-time interaction
+- Command system for session management
+- Input validation and sanitization
+- Comprehensive error handling and logging
+
+Supported LLM Providers:
+- Ollama (http://localhost:11434)
+- OpenAI-compatible APIs
+- Custom OpenAI protocol endpoints
+
+Tools Available:
+- fetch_web: Fetch and summarize web content
+- date: Get current date
+- time: Get current time
+- weather: Get weather information for any location
+
+Usage Examples:
+  # Basic usage with Ollama
+  python llm_repl.py --url http://localhost:11434 --model llama3
+  
+  # With configuration file
+  python llm_repl.py
+  
+  # With GUI mode and tools
+  python llm_repl.py --gui --tools
+  
+  # With custom system prompt
+  python llm_repl.py --system "You are a helpful coding assistant"
+
+Configuration:
+  Create ~/.llm_repl.ini or llm_repl.ini in the current directory with your settings.
+  See the example configuration in the main() function help text.
+
+Commands:
+  /help          Show available commands
+  /model         Show current model details or change model
+  /models        List available models
+  /pull NAME     Pull a new model from Ollama
+  /url URL       Show or change API endpoint
+  /nick NAME     Show or change user nickname
+  /system PROMPT Show or change system prompt
+  /exit, /quit   Exit the application
 
 Copyright (C) 2025 Costin Stroie <costinstroie@eridu.eu.org>
 
