@@ -240,7 +240,7 @@ class LLMClient:
         """
         try:
             # Check if this is an Ollama endpoint
-            if "ollama" in self.base_url.lower():
+            if "ollama" in self.base_url.lower() or ":11434" in self.base_url:
                 # Remove any 'v1/' from the base URL for Ollama API calls
                 ollama_base_url = self.base_url
                 if ollama_base_url.endswith('/v1'):
@@ -457,7 +457,7 @@ Available commands:
             str: Result message
         """
         # Check if this is an Ollama endpoint
-        if "ollama" not in self.base_url.lower():
+        if "ollama" not in self.base_url.lower() and ":11434" not in self.base_url:
             return f"Error: /pull command only works with Ollama endpoints. Current endpoint: {self.base_url}"
         
         # Remove any 'v1/' from the base URL for Ollama API calls
@@ -519,7 +519,7 @@ Available commands:
         
         # Check if we're using Ollama (based on common Ollama patterns)
         # Ollama has limited tool support, so we disable tools for Ollama endpoints
-        is_ollama = "ollama" in self.base_url.lower()
+        is_ollama = "ollama" in self.base_url.lower() or ":11434" in self.base_url
 
         # Prepare payload for the LLM API request
         payload = {
