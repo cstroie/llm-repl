@@ -829,7 +829,7 @@ Available commands:
                                         output_lines.append((self.assistant_name, content))
                                     # Update display through the update_display function in main_curses
                                     if update_display_func:
-                                        update_display_func()
+                                        update_display_func(False)
                                     else:
                                         stdscr.refresh()  # Refresh the screen to show updates
                                 else:
