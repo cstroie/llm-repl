@@ -260,20 +260,53 @@ Available commands:
             if self.api_key:
                 headers["Authorization"] = f"Bearer {self.api_key}"
                 
-            response = requests.get(f"{self.base_url}/models", headers=headers)
+            response = requests.get(f"{self.base_url}/models", headers=headers, timeout=10)
             response.raise_for_status()
-            data = response.json()
+            
+            try:
+                data = response.json()
+            except json.JSONDecodeError as e:
+                return f"Error: Server at '{self.base_url}' returned invalid JSON when fetching models. Please verify the endpoint supports the '/models' path and returns valid JSON. Details: {str(e)}"
             
             if "data" in data:
-                models = [model["id"] for model in data["data"]]
+                if not isinstance(data["data"], list):
+                    return f"Error: Invalid models response format from '{self.base_url}'. Expected 'data' to be a list, got {type(data['data'])}"
+                
+                models = []
+                for model in data["data"]:
+                    if isinstance(model, dict) and "id" in model:
+                        models.append(model["id"])
+                    else:
+                        return f"Error: Invalid model entry in response from '{self.base_url}'. Each model should have an 'id' field."
+                
+                if not models:
+                    return f"No models available at '{self.base_url}'. This may be normal for some API endpoints that don't expose model listings."
+                
                 return "Available models:\n" + "\n".join(f"  - {model}" for model in models)
             else:
-                return "Could not retrieve models list"
+                return f"Error: Models endpoint at '{self.base_url}' returned unexpected format. Expected 'data' field in response. This API may not support model listing or use a different format."
                 
-        except requests.exceptions.RequestException as e:
-            return f"Error fetching models: {str(e)}"
+        except requests.exceptions.HTTPError as e:
+            if hasattr(e, 'response') and e.response is not None:
+                status_code = e.response.status_code
+                if status_code == 401:
+                    return f"Error: Authentication failed when fetching models. Please check your API key for '{self.base_url}'. Status code: {status_code}"
+                elif status_code == 404:
+                    return f"Error: Models endpoint not found at '{self.base_url}/models'. This API may not support model listing or use a different path."
+                elif status_code == 429:
+                    return f"Error: Rate limit exceeded when fetching models. Please try again later. Status code: {status_code}"
+                elif status_code >= 500:
+                    return f"Error: Server error when fetching models from '{self.base_url}'. The service may be temporarily unavailable. Status code: {status_code}"
+                else:
+                    return f"Error: HTTP error {status_code} when fetching models from '{self.base_url}'. Please check the endpoint configuration."
+            else:
+                return f"Error: HTTP error when fetching models from '{self.base_url}': {str(e)}"
+        except requests.exceptions.Timeout:
+            return f"Error: Timeout when fetching models from '{self.base_url}'. The server took too long to respond. Please try again or check your connection."
+        except requests.exceptions.ConnectionError as e:
+            return f"Error: Connection failed when fetching models from '{self.base_url}'. Please check: 1) The server is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
         except Exception as e:
-            return f"Error processing models response: {str(e)}"
+            return f"Error processing models response from '{self.base_url}': {str(e)}"
 
     def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
         """
@@ -318,16 +351,26 @@ Available commands:
                 f"{self.base_url}/chat/completions",
                 headers=headers,
                 json=payload,
-                stream=self.stream
+                stream=self.stream,
+                timeout=30  # Add timeout to prevent hanging
             )
             response.raise_for_status()
             
             if self.stream:
                 return self.handle_streaming_response(response, stdscr=stdscr, output_lines=output_lines, update_display_func=update_display)
             else:
-                data = response.json()
+                try:
+                    data = response.json()
+                except json.JSONDecodeError as e:
+                    return f"Error: Server returned invalid JSON response. Please check if the API endpoint '{self.base_url}' is correct and supports the OpenAI protocol. Details: {str(e)}"
+                
+                if "choices" not in data or len(data["choices"]) == 0:
+                    return f"Error: Invalid response format from server. The 'choices' field is missing or empty. Please verify that your API endpoint '{self.base_url}' is compatible with the OpenAI protocol."
                 
                 choice = data["choices"][0]
+                if "message" not in choice:
+                    return f"Error: Invalid response format from server. The 'message' field is missing from the first choice. Please check your API endpoint configuration."
+                
                 message = choice["message"]
                 
                 # Check if the model wants to call a tool
@@ -338,20 +381,36 @@ Available commands:
                     
                     # Process each tool call requested by the model
                     for tool_call in tool_calls:
-                        function_name = tool_call["function"]["name"]
-                        # Parse the function arguments from JSON string
-                        function_args = json.loads(tool_call["function"]["arguments"])
+                        if "function" not in tool_call:
+                            self.add_to_history("tool", "Error: Malformed tool call - missing 'function' field")
+                            continue
+                            
+                        function_name = tool_call["function"].get("name", "unknown")
+                        if "arguments" not in tool_call["function"]:
+                            self.add_to_history("tool", f"Error: Tool '{function_name}' call missing 'arguments' field")
+                            continue
+                        
+                        try:
+                            function_args = json.loads(tool_call["function"]["arguments"])
+                        except json.JSONDecodeError as e:
+                            self.add_to_history("tool", f"Error: Invalid JSON in arguments for tool '{function_name}': {str(e)}")
+                            continue
                         
                         # Execute the tool if it exists
-                        if function_name in self.tools:
-                            try:
-                                result = self.tools[function_name](**function_args)
-                                # Add tool response to history for context in next call
-                                self.add_to_history("tool", f"Tool {function_name} result: {result}")
-                            except Exception as e:
-                                # Handle tool execution errors gracefully
-                                error_msg = f"Error calling {function_name}: {str(e)}"
-                                self.add_to_history("tool", error_msg)
+                        if function_name not in self.tools:
+                            self.add_to_history("tool", f"Error: Unknown tool '{function_name}'. Available tools: {', '.join(self.tools.keys())}")
+                            continue
+                            
+                        try:
+                            result = self.tools[function_name](**function_args)
+                            # Add tool response to history for context in next call
+                            self.add_to_history("tool", f"Tool {function_name} result: {result}")
+                        except TypeError as e:
+                            self.add_to_history("tool", f"Error: Invalid arguments for tool '{function_name}'. Expected parameters don't match: {str(e)}")
+                        except Exception as e:
+                            # Handle tool execution errors gracefully
+                            error_msg = f"Error calling {function_name}: {str(e)}"
+                            self.add_to_history("tool", error_msg)
                     
                     # Get final response after tool calls using iterative approach
                     # Add a safeguard to prevent infinite loops
@@ -363,12 +422,23 @@ Available commands:
                                 f"{self.base_url}/chat/completions",
                                 headers=headers,
                                 json=payload,
-                                stream=False
+                                stream=False,
+                                timeout=30
                             )
                             final_response.raise_for_status()
-                            final_data = final_response.json()
+                            
+                            try:
+                                final_data = final_response.json()
+                            except json.JSONDecodeError as e:
+                                return f"Error: Server returned invalid JSON in tool iteration {iteration + 1}. Details: {str(e)}"
+                            
+                            if "choices" not in final_data or len(final_data["choices"]) == 0:
+                                return f"Error: Invalid response format in tool iteration {iteration + 1}. The 'choices' field is missing or empty."
                             
                             final_choice = final_data["choices"][0]
+                            if "message" not in final_choice:
+                                return f"Error: Invalid response format in tool iteration {iteration + 1}. The 'message' field is missing from the first choice."
+                            
                             final_message = final_choice["message"]
                             
                             # Check if there are more tool calls
@@ -380,15 +450,29 @@ Available commands:
                                 
                                 # Process each additional tool call
                                 for tool_call in additional_tool_calls:
-                                    function_name = tool_call["function"]["name"]
-                                    function_args = json.loads(tool_call["function"]["arguments"])
+                                    if "function" not in tool_call:
+                                        self.add_to_history("tool", f"Error: Malformed tool call in iteration {iteration + 1} - missing 'function' field")
+                                        continue
+                                        
+                                    function_name = tool_call["function"].get("name", "unknown")
+                                    if "arguments" not in tool_call["function"]:
+                                        self.add_to_history("tool", f"Error: Tool '{function_name}' call in iteration {iteration + 1} missing 'arguments' field")
+                                        continue
+                                    
+                                    try:
+                                        function_args = json.loads(tool_call["function"]["arguments"])
+                                    except json.JSONDecodeError as e:
+                                        self.add_to_history("tool", f"Error: Invalid JSON in arguments for tool '{function_name}' in iteration {iteration + 1}: {str(e)}")
+                                        continue
                                     
                                     if function_name in self.tools:
                                         try:
                                             result = self.tools[function_name](**function_args)
                                             self.add_to_history("tool", f"Tool {function_name} result: {result}")
+                                        except TypeError as e:
+                                            self.add_to_history("tool", f"Error: Invalid arguments for tool '{function_name}' in iteration {iteration + 1}: {str(e)}")
                                         except Exception as e:
-                                            error_msg = f"Error calling {function_name}: {str(e)}"
+                                            error_msg = f"Error calling {function_name} in iteration {iteration + 1}: {str(e)}"
                                             self.add_to_history("tool", error_msg)
                                 # Continue to next iteration to get final response
                                 continue
@@ -398,13 +482,30 @@ Available commands:
                                 self.add_to_history("assistant", content)
                                 return content
                                 
-                        except requests.exceptions.RequestException as e:
-                            return f"Error connecting to LLM: {str(e)}"
+                        except requests.exceptions.HTTPError as e:
+                            if hasattr(e, 'response') and e.response is not None:
+                                status_code = e.response.status_code
+                                if status_code == 401:
+                                    return f"Error: Authentication failed. Please check your API key for endpoint '{self.base_url}'. Status code: {status_code}"
+                                elif status_code == 404:
+                                    return f"Error: API endpoint not found. Please verify the URL '{self.base_url}' is correct and the '/chat/completions' endpoint exists. Status code: {status_code}"
+                                elif status_code == 429:
+                                    return f"Error: Rate limit exceeded. Please try again later or reduce request frequency. Status code: {status_code}"
+                                elif status_code >= 500:
+                                    return f"Error: Server error. The API endpoint '{self.base_url}' is experiencing issues. Status code: {status_code}"
+                                else:
+                                    return f"Error: HTTP error {status_code} when connecting to '{self.base_url}'. Please check your request and endpoint configuration."
+                            else:
+                                return f"Error: HTTP error when connecting to '{self.base_url}': {str(e)}"
+                        except requests.exceptions.Timeout:
+                            return f"Error: Request timeout. The server at '{self.base_url}' took too long to respond. Please try again or check your connection."
+                        except requests.exceptions.ConnectionError as e:
+                            return f"Error: Connection failed to '{self.base_url}'. Please check: 1) The server is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
                         except Exception as e:
-                            return f"Error processing response: {str(e)}"
+                            return f"Error processing response in tool iteration {iteration + 1}: {str(e)}"
                     
                     # If we've exhausted all iterations
-                    return "Reached maximum tool iteration limit. Please rephrase your request."
+                    return f"Error: Reached maximum tool iteration limit ({max_tool_iterations}). The conversation may be stuck in a tool calling loop. Please rephrase your request or try a different approach."
                 elif "tool_calls" in message and not self.tools_enabled:
                     # If tools are disabled but the model tries to call them, ignore and respond normally
                     content = message["content"]
@@ -415,8 +516,25 @@ Available commands:
                     self.add_to_history("assistant", content)
                     return content
                 
-        except requests.exceptions.RequestException as e:
-            return f"Error connecting to LLM: {str(e)}"
+        except requests.exceptions.HTTPError as e:
+            if hasattr(e, 'response') and e.response is not None:
+                status_code = e.response.status_code
+                if status_code == 401:
+                    return f"Error: Authentication failed. Please check your API key for endpoint '{self.base_url}'. Status code: {status_code}"
+                elif status_code == 404:
+                    return f"Error: API endpoint not found. Please verify the URL '{self.base_url}' is correct and the '/chat/completions' endpoint exists. Status code: {status_code}"
+                elif status_code == 429:
+                    return f"Error: Rate limit exceeded. Please try again later or reduce request frequency. Status code: {status_code}"
+                elif status_code >= 500:
+                    return f"Error: Server error. The API endpoint '{self.base_url}' is experiencing issues. Status code: {status_code}"
+                else:
+                    return f"Error: HTTP error {status_code} when connecting to '{self.base_url}'. Please check your request and endpoint configuration."
+            else:
+                return f"Error: HTTP error when connecting to '{self.base_url}': {str(e)}"
+        except requests.exceptions.Timeout:
+            return f"Error: Request timeout. The server at '{self.base_url}' took too long to respond. Please try again or check your connection."
+        except requests.exceptions.ConnectionError as e:
+            return f"Error: Connection failed to '{self.base_url}'. Please check: 1) The server is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
         except Exception as e:
             return f"Error processing response: {str(e)}"
 
@@ -492,11 +610,47 @@ Available commands:
             str: Content from URL or error message
         """
         try:
-            response = requests.get(url, timeout=10)
+            # Validate URL scheme
+            if not url.lower().startswith(('http://', 'https://')):
+                return f"Error: Invalid URL scheme. Only HTTP and HTTPS URLs are allowed. Provided: {url}"
+            
+            response = requests.get(url, timeout=15, headers={
+                'User-Agent': 'LLM-REPL/1.0'
+            })
             response.raise_for_status()
-            return f"Content from {url} (first 500 chars): {response.text[:500]}..."
+            
+            # Check content type
+            content_type = response.headers.get('content-type', '').lower()
+            if 'text' not in content_type and 'html' not in content_type:
+                return f"Warning: URL {url} returned non-text content (type: {content_type}). Attempting to process anyway..."
+            
+            # Limit content length
+            max_chars = 2000
+            content = response.text[:max_chars]
+            if len(response.text) > max_chars:
+                content += f"\n\n[Content truncated at {max_chars} characters]"
+            
+            return f"Content from {url} (Content-Type: {content_type}):\n{content}"
+            
+        except requests.exceptions.HTTPError as e:
+            if hasattr(e, 'response') and e.response is not None:
+                status_code = e.response.status_code
+                if status_code == 404:
+                    return f"Error: URL not found (404). Please check if the URL is correct: {url}"
+                elif status_code == 403:
+                    return f"Error: Access forbidden (403). The server at {url} is blocking access."
+                elif status_code >= 500:
+                    return f"Error: Server error at {url}. The website is experiencing issues. Status: {status_code}"
+                else:
+                    return f"Error: HTTP error {status_code} when fetching {url}. Please check the URL and try again."
+            else:
+                return f"Error: HTTP error when fetching {url}: {str(e)}"
+        except requests.exceptions.Timeout:
+            return f"Error: Timeout when fetching {url}. The server took too long to respond (15s timeout)."
+        except requests.exceptions.ConnectionError as e:
+            return f"Error: Connection failed when fetching {url}. Please check: 1) The URL is correct, 2) You have internet connectivity, 3) The website is online. Details: {str(e)}"
         except Exception as e:
-            return f"Error fetching {url}: {str(e)}"
+            return f"Error: Unexpected error when fetching {url}: {str(e)}"
 
     def get_date(self) -> str:
         """
@@ -527,11 +681,46 @@ Available commands:
             str: Weather information or error message
         """
         try:
-            response = requests.get(f"https://wttr.in/{location}?format=3", timeout=10)
+            # Validate location
+            if not location or len(location.strip()) == 0:
+                return "Error: Location cannot be empty. Please provide a valid location name."
+            
+            if len(location) > 100:
+                return f"Error: Location name too long ({len(location)} characters). Maximum allowed is 100 characters."
+            
+            # Clean location for URL
+            clean_location = location.strip().replace(' ', '+')
+            
+            response = requests.get(f"https://wttr.in/{clean_location}?format=3", timeout=10, headers={
+                'User-Agent': 'LLM-REPL/1.0'
+            })
             response.raise_for_status()
-            return response.text.strip()
+            
+            weather_data = response.text.strip()
+            
+            # Check if we got a valid response
+            if not weather_data or weather_data.lower().startswith('error'):
+                return f"Error: Weather service could not find weather data for '{location}'. Please check: 1) Location name spelling, 2) Try a more specific location (city, country), 3) Location might not be supported by the weather service."
+            
+            return f"Weather for {location}:\n{weather_data}"
+            
+        except requests.exceptions.HTTPError as e:
+            if hasattr(e, 'response') and e.response is not None:
+                status_code = e.response.status_code
+                if status_code == 404:
+                    return f"Error: Location '{location}' not found by weather service. Please check the spelling or try a more specific location."
+                elif status_code >= 500:
+                    return f"Error: Weather service error. The weather service is currently experiencing issues. Please try again later."
+                else:
+                    return f"Error: HTTP error {status_code} when getting weather for '{location}'."
+            else:
+                return f"Error: HTTP error when getting weather for '{location}': {str(e)}"
+        except requests.exceptions.Timeout:
+            return f"Error: Timeout when getting weather for '{location}'. The weather service took too long to respond."
+        except requests.exceptions.ConnectionError as e:
+            return f"Error: Connection failed when getting weather for '{location}'. Please check your internet connectivity. Details: {str(e)}"
         except Exception as e:
-            return f"Error getting weather for {location}: {str(e)}"
+            return f"Error: Unexpected error when getting weather for '{location}': {str(e)}"
 
 
 
