@@ -350,12 +350,58 @@ Available commands:
                                 error_msg = f"Error calling {function_name}: {str(e)}"
                                 self.add_to_history("tool", error_msg)
                     
-                    # Get final response after tool calls
-                    # Add a safeguard to prevent infinite recursion
-                    if len(self.conversation_history) < 50:  # Limit recursion depth
-                        return self.chat_completion("Please provide a final response based on the tool results.")
-                    else:
-                        return "Reached maximum conversation length. Please rephrase your request."
+                    # Get final response after tool calls using iterative approach
+                    # Add a safeguard to prevent infinite loops
+                    max_tool_iterations = 5
+                    for iteration in range(max_tool_iterations):
+                        # Make another API call to get the final response
+                        try:
+                            final_response = requests.post(
+                                f"{self.base_url}/chat/completions",
+                                headers=headers,
+                                json=payload,
+                                stream=False
+                            )
+                            final_response.raise_for_status()
+                            final_data = final_response.json()
+                            
+                            final_choice = final_data["choices"][0]
+                            final_message = final_choice["message"]
+                            
+                            # Check if there are more tool calls
+                            if "tool_calls" in final_message and self.tools_enabled:
+                                # Process additional tool calls
+                                additional_tool_calls = final_message["tool_calls"]
+                                # Add the intermediate assistant response to history
+                                self.add_to_history("assistant", final_message["content"] if final_message["content"] else "")
+                                
+                                # Process each additional tool call
+                                for tool_call in additional_tool_calls:
+                                    function_name = tool_call["function"]["name"]
+                                    function_args = json.loads(tool_call["function"]["arguments"])
+                                    
+                                    if function_name in self.tools:
+                                        try:
+                                            result = self.tools[function_name](**function_args)
+                                            self.add_to_history("tool", f"Tool {function_name} result: {result}")
+                                        except Exception as e:
+                                            error_msg = f"Error calling {function_name}: {str(e)}"
+                                            self.add_to_history("tool", error_msg)
+                                # Continue to next iteration to get final response
+                                continue
+                            else:
+                                # No more tool calls, return the final response
+                                content = final_message["content"]
+                                self.add_to_history("assistant", content)
+                                return content
+                                
+                        except requests.exceptions.RequestException as e:
+                            return f"Error connecting to LLM: {str(e)}"
+                        except Exception as e:
+                            return f"Error processing response: {str(e)}"
+                    
+                    # If we've exhausted all iterations
+                    return "Reached maximum tool iteration limit. Please rephrase your request."
                 elif "tool_calls" in message and not self.tools_enabled:
                     # If tools are disabled but the model tries to call them, ignore and respond normally
                     content = message["content"]
