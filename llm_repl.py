@@ -92,16 +92,24 @@ class LLMClient:
 
     def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False, tools_enabled: bool = False):
         """
-        Initialize the LLM client.
+        Initialize the LLM client with connection parameters and capabilities.
+
+        This constructor sets up the client with all necessary parameters for communicating
+        with LLM APIs, including authentication, system prompts, context management,
+        streaming capabilities, and tool usage.
 
         Args:
-            base_url (str): Base URL for the LLM API
-            model (str): Model name to use
-            api_key (str): API key for authentication (default: "")
-            system_prompt (str): System prompt for the conversation (default: "")
-            context_size (int): Number of previous messages to keep in context (default: 5)
-            stream (bool): Enable streaming response (default: False)
-            tools_enabled (bool): Enable tool usage capabilities (default: False)
+            base_url (str): Base URL for the LLM API endpoint (e.g., 'http://localhost:11434')
+            model (str): Model name to use for completions (e.g., 'llama3', 'gpt-4')
+            api_key (str): API key for authentication with the LLM service (default: "")
+            system_prompt (str): System prompt that defines the AI's behavior and personality.
+                               If empty, defaults to a concise chat bot personality.
+            context_size (int): Number of conversation turns to maintain in history (default: 5).
+                              Each turn includes both user and assistant messages.
+            stream (bool): Enable streaming response mode for real-time text generation (default: False).
+                         When True, responses are streamed token by token.
+            tools_enabled (bool): Enable tool usage capabilities for function calling (default: False).
+                                When True, the client can call external tools like web fetching, weather, etc.
         """
         # Set default system prompt if none provided
         if not system_prompt:
@@ -555,16 +563,31 @@ Available commands:
 
     def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
         """
-        Get completion from LLM.
+        Send user input to the LLM and get a completion response.
+
+        This method handles the core conversation flow, including:
+        - Adding user input to conversation history
+        - Making API requests to the LLM service
+        - Processing tool calls if enabled
+        - Handling streaming responses for GUI mode
+        - Error handling and recovery
 
         Args:
-            user_input (str): User input text
-            stdscr (any): Curses screen object for GUI mode (default: None)
-            output_lines (list): Output lines list for GUI mode (default: [])
-            update_display (callable): Display update function for GUI mode (default: None)
+            user_input (str): The text input from the user to send to the LLM
+            stdscr (any): Curses screen object for GUI mode (default: None).
+                         Used for real-time display updates during streaming.
+            output_lines (list): List of (speaker, text) tuples for GUI mode (default: []).
+                               Stores conversation history for display.
+            update_display (callable): Function to call for updating the GUI display (default: None).
+                                     Used during streaming to show partial responses.
 
         Returns:
-            str: LLM response or error message
+            str: The LLM's response text, or an error message if something went wrong.
+                 Returns empty string if streaming mode is active (response shown via callbacks).
+
+        Raises:
+            requests.exceptions.RequestException: For network-related errors
+            json.JSONDecodeError: For invalid API responses
         """
         # Add user message to history
         self.add_to_history("user", user_input)
@@ -846,13 +869,25 @@ Available commands:
 
     def fetch_web(self, url: str) -> str:
         """
-        Fetch content from a URL.
+        Fetch and summarize web content from a given URL.
+
+        This tool retrieves web page content with safety checks and length limitations.
+        It validates URL schemes, checks content types, and truncates overly long content
+        to prevent memory issues.
 
         Args:
-            url (str): URL to fetch
+            url (str): The web URL to fetch content from. Must start with http:// or https://
 
         Returns:
-            str: Content from URL or error message
+            str: Formatted string containing:
+                 - Content from the URL with Content-Type header
+                 - Warning if non-text content was retrieved
+                 - Truncation notice if content exceeded maximum length
+                 - Error message if fetching failed
+
+        Raises:
+            ValueError: If URL scheme is invalid (not http/https)
+            requests.exceptions.RequestException: For network, HTTP, or timeout errors
         """
         try:
             # Validate URL scheme
@@ -917,13 +952,26 @@ Available commands:
 
     def get_weather(self, location: str) -> str:
         """
-        Get weather for a location using wttr.in.
+        Get current weather information for a specified location using wttr.in service.
+
+        This tool queries the wttr.in weather service to retrieve current weather conditions.
+        It handles location validation, URL encoding, and provides helpful error messages
+        for invalid or unsupported locations.
 
         Args:
-            location (str): Location to get weather for
+            location (str): The location name to get weather for (e.g., "London", "New York, USA").
+                           Location names should be specific for better results.
+                           Maximum length: 100 characters.
 
         Returns:
-            str: Weather information or error message
+            str: Formatted weather information including:
+                 - Location name
+                 - Current weather conditions
+                 - Error messages for invalid locations or service issues
+
+        Raises:
+            ValueError: If location is empty or exceeds length limits
+            requests.exceptions.RequestException: For network, HTTP, or timeout errors
         """
         try:
             # Validate location
@@ -971,11 +1019,27 @@ Available commands:
 
 def main_curses(stdscr, args):
     """
-    Main function using curses for IRC-like interface.
+    Main function implementing the curses-based GUI interface for the LLM REPL.
+
+    This function creates a terminal-based IRC-like interface with:
+    - Color-coded messages (user, assistant, system)
+    - Real-time scrolling and pagination
+    - Interactive input with special key handling
+    - Streaming response display with auto-scroll
+    - Command processing and system status updates
+
+    The interface consists of:
+    - Title bar: Shows application name and model
+    - Output window: Displays conversation with word-wrapping
+    - Status bar: Shows user info and system status
+    - Input line: Single-line input with command history
 
     Args:
-        stdscr: Curses screen object
-        args: Command line arguments
+        stdscr (curses.window): Curses screen object provided by curses.wrapper()
+        args (ArgsNamespace): Command line arguments containing URL, model, stream settings, etc.
+
+    Returns:
+        None: Function runs until user exits or an error occurs
     """
     # Initialize colors
     curses.start_color()
@@ -1058,11 +1122,30 @@ def main_curses(stdscr, args):
         return lines
 
     def update_display(full_refresh=True):
-        """Update the display with output lines
+        """
+        Update the curses output window with the latest conversation content.
+
+        This function handles the complex task of:
+        - Calculating word-wrapped display lines from conversation history
+        - Managing scroll position and pagination
+        - Applying color coding based on speaker type
+        - Optimizing updates for streaming responses
+        - Auto-scrolling when text reaches the bottom (for streaming)
+
+        The display shows recent messages at the bottom with older messages scrolled up.
+        It supports word-wrapping long messages while maintaining speaker prefixes.
 
         Args:
-            full_refresh (bool): If True, refresh the entire output window.
-                               If False, only update the last line (for streaming optimization).
+            full_refresh (bool): If True, redraw the entire output window from scratch.
+                               If False, only update the last line (optimization for streaming).
+                               Defaults to True for initial display and after scroll events.
+
+        Returns:
+            None: Modifies the curses output window in place
+
+        Note:
+            When streaming is enabled, this function is called frequently with full_refresh=False
+            to update just the latest line, and with full_refresh=True when auto-scrolling occurs.
         """
         if full_refresh:
             # Full refresh: clear and redraw everything
@@ -1385,10 +1468,22 @@ def main_curses(stdscr, args):
 
 def main_terminal(args):
     """
-    Main function for terminal-based interface.
+    Main function implementing the simple terminal-based interface for the LLM REPL.
+
+    This function provides a straightforward command-line interface with:
+    - Plain text input/output
+    - Support for all LLM features including streaming and tools
+    - Command processing for system commands
+    - Keyboard interrupt handling for clean exit
+
+    The interface is line-based with no curses dependencies, making it suitable
+    for environments where GUI capabilities are limited or not desired.
 
     Args:
-        args: Command line arguments
+        args (ArgsNamespace): Command line arguments containing URL, model, stream settings, etc.
+
+    Returns:
+        None: Function runs until user exits with /exit, /quit, or Ctrl+C
     """
     # Original terminal interface
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
