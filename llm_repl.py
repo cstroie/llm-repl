@@ -1254,9 +1254,18 @@ def main_curses(stdscr, args):
             # Calculate which display lines to show based on scroll position
             start_line = max(0, total_display_lines - output_height + scroll_pos)
             end_line = min(start_line + output_height, total_display_lines)
+            
+            # DEBUG
+            title_win.addstr(0, 70, f"{total_display_lines},{start_line},{end_line}")
+            title_win.refresh()
 
             # Check if the last line is visible
-            if total_display_lines - 1 >= start_line and total_display_lines - 1 < end_line:
+            if total_display_lines - 1 >= start_line and total_display_lines - 1 <= end_line:
+
+                # DEBUG
+                #title_win.addstr(0, 0, wrapped_lines[-1])
+                #title_win.refresh()
+
                 # Calculate the y position of the last line
                 y_pos = total_display_lines - 1 - start_line
 
@@ -1266,7 +1275,7 @@ def main_curses(stdscr, args):
                     # Scroll the window up by 1 line to make space
                     output_win.scroll()
                     # Adjust scroll position to maintain view
-                    scroll_pos -= 1
+                    #scroll_pos -= 1
                     y_pos = output_height - 1  # Last visible line
 
                 # Update persistent tracking variable
@@ -1276,11 +1285,11 @@ def main_curses(stdscr, args):
                 try:
                     output_win.move(y_pos, 0)
                     output_win.clrtoeol()
-                    # Get the last wrapped line of the last message
-                    last_speaker, last_text = output_lines[-1]
-                    speaker_prefix = f"{last_speaker}: "
-                    cont_prefix = " " * len(speaker_prefix)
-                    wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, cont_prefix)
+                    ## Get the last wrapped line of the last message
+                    #last_speaker, last_text = output_lines[-1]
+                    #speaker_prefix = f"{last_speaker}: "
+                    #cont_prefix = " " * len(speaker_prefix)
+                    #wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, cont_prefix)
 
                     if wrapped_lines:
                         last_line = wrapped_lines[-1]
