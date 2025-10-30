@@ -1068,7 +1068,8 @@ def main_curses(stdscr, args):
     # Output lines: (speaker, text)
     output_lines = []
 
-    # Scroll position
+    # Global scroll position for managing display offset
+    global scroll_pos
     scroll_pos = 0
 
     # Add welcome message
