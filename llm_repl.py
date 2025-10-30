@@ -1167,6 +1167,14 @@ def main_curses(stdscr, args):
                 # Calculate the y position of the last line
                 y_pos = total_display_lines - 1 - start_line
 
+                # If the last line is at the bottom of the visible area, scroll up first
+                if y_pos >= output_height - 1:
+                    # Scroll the window up by 1 line to make space
+                    output_win.scroll()
+                    # Adjust scroll position to maintain view
+                    scroll_pos -= 1
+                    y_pos = output_height - 1  # Last visible line
+
                 # Clear and redraw just the last line
                 try:
                     output_win.move(y_pos, 0)
