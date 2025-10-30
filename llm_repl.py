@@ -1302,76 +1302,6 @@ def main_curses(stdscr, args):
             input_win.refresh()
 
 
-def main_terminal(args):
-    """
-    Main function implementing the simple terminal-based interface for the LLM REPL.
-
-    This function provides a straightforward command-line interface with:
-    - Plain text input/output
-    - Support for all LLM features including streaming and tools
-    - Command processing for system commands
-    - Keyboard interrupt handling for clean exit
-
-    The interface is line-based with no curses dependencies, making it suitable
-    for environments where GUI capabilities are limited or not desired.
-
-    Args:
-        args (ArgsNamespace): Command line arguments containing URL, model, stream settings, etc.
-
-    Returns:
-        None: Function runs until user exits with /exit, /quit, or Ctrl+C
-    """
-    # Original terminal interface
-    client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
-
-    if args.key:
-        print(f"LLM Client connected to {args.url} using model {args.model} with API key")
-    else:
-        print(f"LLM Client connected to {args.url} using model {args.model}")
-    if args.stream:
-        print("Streaming enabled")
-    if args.tools:
-        print("Tools enabled")
-    print(f"User: {client.user_name}")
-    print(f"Assistant: {client.assistant_name}")
-    print("Type '/exit' or '/quit' to end the session")
-    print("Use /help to show available commands")
-
-    while True:
-        try:
-            # Get user input
-            user_input = input(f"\n{client.user_name}: ").strip()
-            # Skip empty input
-            if not user_input:
-                continue
-
-            # Handle system commands directly
-            if user_input.startswith("/"):
-                result = client.handle_command(user_input)
-                # Check if it's an exit command
-                if result == "EXIT_COMMAND":
-                    print("Goodbye!")
-                    break
-                print(result)
-                continue
-
-            # Get response from LLM
-            response = client.chat_completion(user_input)
-            # FIXME: the name is not printed for streaming mode
-            # Only print assistant name prefix and response for non-system commands
-            # Skip printing if streaming is enabled (already printed)
-            if response and not args.stream:
-                print(f"\n{client.assistant_name}: ", end="")
-                print(response)
-            elif not response and not args.stream:
-                print(f"\n{client.assistant_name}: ", end="")
-
-        except KeyboardInterrupt:
-            print("\n\nGoodbye!")
-            break
-        except EOFError:
-            print("\nGoodbye!")
-            break
 
 
 def read_config_file(config_path: str = None) -> Dict[str, Any]:
@@ -1561,12 +1491,8 @@ Configuration File Support:
                 for key, value in section_config.items():
                     print(f"    {key} = {value}")
 
-    if final_args['gui']:
-        # Use curses interface
-        curses.wrapper(main_curses, final_args_obj)
-    else:
-        # Use terminal interface
-        main_terminal(final_args_obj)
+    # Use curses interface
+    curses.wrapper(main_curses, final_args_obj)
 
 
 if __name__ == "__main__":
