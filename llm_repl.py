@@ -296,6 +296,14 @@ class LLMClient:
         elif command_name == "tools":
             if command_arg:
                 if command_arg.lower() == "on":
+                    # Initialize tools if not already done
+                    if not self.tools:
+                        self.tools = {
+                            "fetch_web": self.fetch_web,
+                            "date": self.get_date,
+                            "time": self.get_time,
+                            "weather": self.get_weather
+                        }
                     self.tools_enabled = True
                     result = "Tools enabled"
                 elif command_arg.lower() == "off":
@@ -305,6 +313,14 @@ class LLMClient:
                     result = "Usage: /tools ON or /tools OFF"
             else:
                 if self.tools_enabled:
+                    # Make sure tools are initialized
+                    if not self.tools:
+                        self.tools = {
+                            "fetch_web": self.fetch_web,
+                            "date": self.get_date,
+                            "time": self.get_time,
+                            "weather": self.get_weather
+                        }
                     tool_names = ", ".join(self.tools.keys())
                     result = f"Tools are ON. Available tools: {tool_names}"
                 else:
