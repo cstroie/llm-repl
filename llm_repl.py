@@ -1070,11 +1070,120 @@ def main_terminal(args):
             break
 
 
+def read_config_file(config_path: str = None) -> Dict[str, Any]:
+    """
+    Read configuration from INI file.
+    
+    Args:
+        config_path (str): Path to config file (default: None, will search for default locations)
+        
+    Returns:
+        Dict[str, Any]: Configuration dictionary
+    """
+    config = {}
+    
+    # If no config path specified, search for default locations
+    if config_path is None:
+        # Search in order: current directory, home directory
+        home_dir = os.path.expanduser("~")
+        config_paths = [
+            "llm_repl.ini",  # Current directory
+            os.path.join(home_dir, ".llm_repl.ini"),  # Home directory
+            os.path.join(home_dir, ".config", "llm_repl.ini"),  # Home config directory
+        ]
+        
+        for path in config_paths:
+            if os.path.isfile(path):
+                config_path = path
+                break
+    
+    if config_path and os.path.isfile(config_path):
+        try:
+            parser = configparser.ConfigParser()
+            parser.read(config_path)
+            
+            # Read server settings
+            if parser.has_section('server'):
+                if parser.has_option('server', 'url'):
+                    config['url'] = parser.get('server', 'url')
+            
+            # Read model settings
+            if parser.has_section('model'):
+                if parser.has_option('model', 'model'):
+                    config['model'] = parser.get('model', 'model')
+            
+            # Read authentication settings
+            if parser.has_section('authentication'):
+                if parser.has_option('authentication', 'api_key'):
+                    api_key = parser.get('authentication', 'api_key')
+                    if api_key and api_key.strip():  # Only use non-empty API keys
+                        config['key'] = api_key.strip()
+            
+            # Read defaults
+            if parser.has_section('defaults'):
+                if parser.has_option('defaults', 'system'):
+                    config['system'] = parser.get('defaults', 'system')
+                if parser.has_option('defaults', 'context'):
+                    try:
+                        config['context'] = parser.getint('defaults', 'context')
+                    except ValueError:
+                        pass  # Keep default if invalid
+                if parser.has_option('defaults', 'stream'):
+                    config['stream'] = parser.getboolean('defaults', 'stream')
+                if parser.has_option('defaults', 'tools'):
+                    config['tools'] = parser.getboolean('defaults', 'tools')
+            
+            return config
+            
+        except configparser.Error as e:
+            print(f"Warning: Error parsing config file {config_path}: {e}", file=sys.stderr)
+            return {}
+        except Exception as e:
+            print(f"Warning: Error reading config file {config_path}: {e}", file=sys.stderr)
+            return {}
+    
+    return {}
+
+
 def main():
     """Main entry point for the LLM REPL client."""
-    parser = argparse.ArgumentParser(description="REPL LLM Client")
-    parser.add_argument("--url", required=True, help="Base URL for the LLM API")
-    parser.add_argument("--model", required=True, help="Model name to use")
+    # Read configuration file (will use default locations if no --config specified)
+    config = read_config_file()
+    
+    parser = argparse.ArgumentParser(
+        description="REPL LLM Client",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Configuration File Support:
+  You can create a configuration file to store default settings.
+  The client will search for config files in this order:
+  1. llm_repl.ini (current directory)
+  2. ~/.llm_repl.ini (home directory)
+  3. ~/.config/llm_repl.ini (home config directory)
+  
+  Command line arguments override config file settings.
+  
+  Example config file format:
+  
+  [server]
+  url = http://localhost:11434
+  
+  [model]
+  model = llama3
+  
+  [authentication]
+  api_key = your_api_key_here
+  
+  [defaults]
+  system = You are a helpful assistant.
+  context = 5
+  stream = false
+  tools = false
+        """
+    )
+    parser.add_argument("--config", help="Path to configuration file")
+    parser.add_argument("--url", help="Base URL for the LLM API")
+    parser.add_argument("--model", help="Model name to use")
     parser.add_argument("--key", default="", help="API key for authentication")
     parser.add_argument("--system", default="", help="System prompt")
     parser.add_argument("--context", type=int, default=5, help="Context size (default: 5)")
@@ -1084,12 +1193,76 @@ def main():
     
     args = parser.parse_args()
     
-    if args.gui:
+    # Read config file if specified
+    if args.config:
+        config = read_config_file(args.config)
+    
+    # Merge config file settings with command line arguments
+    # Command line arguments take precedence
+    final_args = {}
+    
+    # Use config file values as defaults, override with command line arguments
+    final_args['url'] = args.url or config.get('url', '')
+    final_args['model'] = args.model or config.get('model', '')
+    final_args['key'] = args.key or config.get('key', '')
+    final_args['system'] = args.system or config.get('system', '')
+    final_args['context'] = args.context if args.context != 5 or 'context' not in config else config['context']
+    final_args['stream'] = args.stream or config.get('stream', False)
+    final_args['tools'] = args.tools or config.get('tools', False)
+    final_args['gui'] = args.gui
+    
+    # Validate required arguments
+    if not final_args['url']:
+        print("Error: URL is required. Specify --url or configure it in a config file.", file=sys.stderr)
+        sys.exit(1)
+    
+    if not final_args['model']:
+        print("Error: Model is required. Specify --model or configure it in a config file.", file=sys.stderr)
+        sys.exit(1)
+    
+    # Convert stream and tools to proper types
+    final_args['stream'] = bool(final_args['stream'])
+    final_args['tools'] = bool(final_args['tools'])
+    
+    # Create args namespace for compatibility with existing functions
+    class ArgsNamespace:
+        def __init__(self, **kwargs):
+            for key, value in kwargs.items():
+                setattr(self, key, value)
+    
+    final_args_obj = ArgsNamespace(**final_args)
+    
+    if args.config or config:
+        print(f"Loaded configuration from {args.config if args.config else 'default location'}")
+        if config:
+            print("Configuration settings:")
+            for section in ['server', 'model', 'authentication', 'defaults']:
+                section_config = {}
+                if section == 'server':
+                    section_config = {'url': config.get('url', 'Not set')}
+                elif section == 'model':
+                    section_config = {'model': config.get('model', 'Not set')}
+                elif section == 'authentication':
+                    api_key = config.get('key', '')
+                    section_config = {'api_key': f"{'*' * 8}" if api_key else 'Not set'}
+                elif section == 'defaults':
+                    section_config = {
+                        'system': config.get('system', 'Not set'),
+                        'context': str(config.get('context', 'Not set')),
+                        'stream': str(config.get('stream', 'Not set')),
+                        'tools': str(config.get('tools', 'Not set'))
+                    }
+                
+                print(f"  [{section}]")
+                for key, value in section_config.items():
+                    print(f"    {key} = {value}")
+    
+    if final_args['gui']:
         # Use curses interface
-        curses.wrapper(main_curses, args)
+        curses.wrapper(main_curses, final_args_obj)
     else:
         # Use terminal interface
-        main_terminal(args)
+        main_terminal(final_args_obj)
 
 
 if __name__ == "__main__":
