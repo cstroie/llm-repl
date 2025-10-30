@@ -1070,6 +1070,7 @@ def main_curses(stdscr, args):
             total_display_lines = 0
             display_lines = []  # List of (line, color) tuples
             
+            prev_speaker = None
             for speaker, text in output_lines:
                 # Determine color based on speaker
                 if speaker == client.user_name:
@@ -1087,8 +1088,18 @@ def main_curses(stdscr, args):
                 wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
                 
                 # Add wrapped lines to display lines with their color
-                for line in wrapped_lines:
-                    display_lines.append((line, color))
+                # Check if speaker changed to use appropriate prefix
+                for i, line in enumerate(wrapped_lines):
+                    # If this is the first line of a new speaker's message
+                    # OR if the speaker is different from the previous line
+                    if i == 0 or speaker != prev_speaker:
+                        # Use the full speaker prefix
+                        formatted_line = line.replace(continuation_prefix, speaker_prefix, 1)
+                    else:
+                        # Use continuation prefix for same speaker continuation lines
+                        formatted_line = line
+                    display_lines.append((formatted_line, color))
+                    prev_speaker = speaker
                     total_display_lines += 1
             
             # Calculate which display lines to show based on scroll position
