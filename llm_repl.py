@@ -453,12 +453,19 @@ Available commands:
         if "ollama" not in self.base_url.lower():
             return f"Error: /pull command only works with Ollama endpoints. Current endpoint: {self.base_url}"
         
+        # Remove any 'v1/' from the base URL for Ollama API calls
+        ollama_base_url = self.base_url
+        if ollama_base_url.endswith('/v1'):
+            ollama_base_url = ollama_base_url[:-3]  # Remove '/v1'
+        elif '/v1/' in ollama_base_url:
+            ollama_base_url = ollama_base_url.replace('/v1/', '/')
+        
         try:
             headers = {"Content-Type": "application/json"}
             payload = {"name": model_name}
             
             response = requests.post(
-                f"{self.base_url}/api/pull",
+                f"{ollama_base_url}/api/pull",
                 headers=headers,
                 json=payload,
                 timeout=300  # Model pulling can take a long time
@@ -473,7 +480,7 @@ Available commands:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
                 if status_code == 404:
-                    return f"Error: Ollama API endpoint not found at '{self.base_url}/api/pull'. Please check that Ollama is running and the URL is correct."
+                    return f"Error: Ollama API endpoint not found at '{ollama_base_url}/api/pull'. Please check that Ollama is running and the URL is correct."
                 elif status_code >= 500:
                     return f"Error: Ollama server error when pulling model '{model_name}'. Please try again later. Status code: {status_code}"
                 else:
