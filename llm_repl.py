@@ -1055,58 +1055,132 @@ def main_curses(stdscr, args):
             lines.append(f"{prefix}{line}")
         return lines
 
-    def update_display():
-        """Update the display with output lines"""
-        output_win.clear()
+    def update_display(full_refresh=True):
+        """Update the display with output lines
         
-        # First, calculate the total number of display lines needed
-        total_display_lines = 0
-        display_lines = []  # List of (line, color) tuples
-        
-        for speaker, text in output_lines:
+        Args:
+            full_refresh (bool): If True, refresh the entire output window.
+                               If False, only update the last line (for streaming optimization).
+        """
+        if full_refresh:
+            # Full refresh: clear and redraw everything
+            output_win.clear()
+            
+            # First, calculate the total number of display lines needed
+            total_display_lines = 0
+            display_lines = []  # List of (line, color) tuples
+            
+            for speaker, text in output_lines:
+                # Determine color based on speaker
+                if speaker == client.user_name:
+                    color = curses.color_pair(1)  # Green
+                elif speaker == client.assistant_name:
+                    color = curses.color_pair(2)  # Cyan
+                else:  # System messages
+                    color = curses.color_pair(3)  # Yellow
+                
+                # Create prefix for first line and continuation prefix for subsequent lines
+                speaker_prefix = f"{speaker}: "
+                continuation_prefix = " " * len(speaker_prefix)
+                
+                # Split text into wrapped lines
+                wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
+                
+                # Add wrapped lines to display lines with their color
+                for line in wrapped_lines:
+                    display_lines.append((line, color))
+                    total_display_lines += 1
+            
+            # Calculate which display lines to show based on scroll position
+            # scroll_pos = 0 means scrolled to bottom (showing most recent messages)
+            # scroll_pos < 0 means scrolled up (showing older messages)
+            # start_line is the index of the first line to display
+            start_line = max(0, total_display_lines - output_height + scroll_pos)
+            # end_line is the index after the last line to display
+            end_line = min(start_line + output_height, total_display_lines)
+            
+            # Display the calculated lines
+            y = 0
+            for i in range(start_line, end_line):
+                if i >= len(display_lines):
+                    break
+                    
+                line, color = display_lines[i]
+                if y < output_height:
+                    try:
+                        output_win.addstr(y, 0, line, color)
+                        y += 1
+                    except curses.error:
+                        pass  # Ignore if we go off screen
+            
+            output_win.refresh()
+        else:
+            # Incremental update: only update the last line
+            if not output_lines:
+                return
+            
+            # Get the last message
+            last_speaker, last_text = output_lines[-1]
+            
             # Determine color based on speaker
-            if speaker == client.user_name:
+            if last_speaker == client.user_name:
                 color = curses.color_pair(1)  # Green
-            elif speaker == client.assistant_name:
+            elif last_speaker == client.assistant_name:
                 color = curses.color_pair(2)  # Cyan
             else:  # System messages
                 color = curses.color_pair(3)  # Yellow
             
-            # Create prefix for first line and continuation prefix for subsequent lines
-            speaker_prefix = f"{speaker}: "
-            continuation_prefix = " " * len(speaker_prefix)
+            # Calculate the position of the last line in the display
+            total_display_lines = 0
+            display_lines = []
             
-            # Split text into wrapped lines
-            wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
-            
-            # Add wrapped lines to display lines with their color
-            for line in wrapped_lines:
-                display_lines.append((line, color))
-                total_display_lines += 1
-        
-        # Calculate which display lines to show based on scroll position
-        # scroll_pos = 0 means scrolled to bottom (showing most recent messages)
-        # scroll_pos < 0 means scrolled up (showing older messages)
-        # start_line is the index of the first line to display
-        start_line = max(0, total_display_lines - output_height + scroll_pos)
-        # end_line is the index after the last line to display
-        end_line = min(start_line + output_height, total_display_lines)
-        
-        # Display the calculated lines
-        y = 0
-        for i in range(start_line, end_line):
-            if i >= len(display_lines):
-                break
+            for speaker, text in output_lines:
+                # Determine color based on speaker
+                if speaker == client.user_name:
+                    line_color = curses.color_pair(1)  # Green
+                elif speaker == client.assistant_name:
+                    line_color = curses.color_pair(2)  # Cyan
+                else:  # System messages
+                    line_color = curses.color_pair(3)  # Yellow
                 
-            line, color = display_lines[i]
-            if y < output_height:
+                # Create prefix for first line and continuation prefix for subsequent lines
+                speaker_prefix = f"{speaker}: "
+                continuation_prefix = " " * len(speaker_prefix)
+                
+                # Split text into wrapped lines
+                wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
+                
+                # Add wrapped lines to display lines with their color
+                for line in wrapped_lines:
+                    display_lines.append((line, line_color))
+                    total_display_lines += 1
+            
+            # Calculate which display lines to show based on scroll position
+            start_line = max(0, total_display_lines - output_height + scroll_pos)
+            end_line = min(start_line + output_height, total_display_lines)
+            
+            # Check if the last line is visible
+            if total_display_lines - 1 >= start_line and total_display_lines - 1 < end_line:
+                # Calculate the y position of the last line
+                y_pos = total_display_lines - 1 - start_line
+                
+                # Clear and redraw just the last line
                 try:
-                    output_win.addstr(y, 0, line, color)
-                    y += 1
+                    output_win.move(y_pos, 0)
+                    output_win.clrtoeol()
+                    # Get the last wrapped line of the last message
+                    last_speaker, last_text = output_lines[-1]
+                    speaker_prefix = f"{last_speaker}: "
+                    continuation_prefix = " " * len(speaker_prefix)
+                    wrapped_lines = split_at_word_boundaries(f"{last_text}", width - 2, speaker_prefix, continuation_prefix)
+                    
+                    if wrapped_lines:
+                        last_line = wrapped_lines[-1]
+                        output_win.addstr(y_pos, 0, last_line, color)
+                        output_win.refresh()
                 except curses.error:
-                    pass  # Ignore if we go off screen
-        
-        output_win.refresh()
+                    # If there's an error, do a full refresh
+                    update_display(full_refresh=True)
     
     def update_title():
         """Update the title bar"""
