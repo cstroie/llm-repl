@@ -196,6 +196,13 @@ class LLMClient:
             else:
                 result = f"Current model: {self.model}"
             return result
+        elif command_name == "pull":
+            if command_arg:
+                result = self.pull_model(command_arg)
+                return result
+            else:
+                result = "Usage: /pull <model_name>. Example: /pull llama3:1b"
+                return result
         elif command_name == "url":
             if command_arg:
                 self.base_url = command_arg.rstrip('/')
@@ -221,7 +228,7 @@ class LLMClient:
             result = self.show_help()
             return result
         else:
-            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /system, /url"
+            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /pull, /quit, /system, /url"
             return result
 
     def show_help(self) -> str:
@@ -240,6 +247,7 @@ Available commands:
   /models        - List available models
   /nick          - Show current nickname
   /nick NAME     - Change nickname to NAME
+  /pull NAME     - Pull a new model from Ollama (Ollama endpoints only)
   /quit          - Exit the application
   /system        - Show current system prompt
   /system PROMPT - Change system prompt to PROMPT
@@ -307,6 +315,54 @@ Available commands:
             return f"Error: Connection failed when fetching models from '{self.base_url}'. Please check: 1) The server is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
         except Exception as e:
             return f"Error processing models response from '{self.base_url}': {str(e)}"
+
+    def pull_model(self, model_name: str) -> str:
+        """
+        Pull a new model from Ollama.
+        
+        Args:
+            model_name (str): Name of the model to pull
+            
+        Returns:
+            str: Result message
+        """
+        # Check if this is an Ollama endpoint
+        if "ollama" not in self.base_url.lower():
+            return f"Error: /pull command only works with Ollama endpoints. Current endpoint: {self.base_url}"
+        
+        try:
+            headers = {"Content-Type": "application/json"}
+            payload = {"name": model_name}
+            
+            response = requests.post(
+                f"{self.base_url}/api/pull",
+                headers=headers,
+                json=payload,
+                timeout=300  # Model pulling can take a long time
+            )
+            response.raise_for_status()
+            
+            # Ollama returns streaming response during model pull
+            # For now, just return success message
+            return f"Successfully started pulling model '{model_name}'. This may take several minutes depending on the model size. You can check the status with /models once complete."
+            
+        except requests.exceptions.HTTPError as e:
+            if hasattr(e, 'response') and e.response is not None:
+                status_code = e.response.status_code
+                if status_code == 404:
+                    return f"Error: Ollama API endpoint not found at '{self.base_url}/api/pull'. Please check that Ollama is running and the URL is correct."
+                elif status_code >= 500:
+                    return f"Error: Ollama server error when pulling model '{model_name}'. Please try again later. Status code: {status_code}"
+                else:
+                    return f"Error: HTTP error {status_code} when pulling model '{model_name}'. Please check the model name and try again."
+            else:
+                return f"Error: HTTP error when pulling model '{model_name}': {str(e)}"
+        except requests.exceptions.Timeout:
+            return f"Error: Timeout when pulling model '{model_name}'. The operation took too long. Try again later or check your internet connection."
+        except requests.exceptions.ConnectionError as e:
+            return f"Error: Connection failed when pulling model '{model_name}'. Please check: 1) Ollama is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
+        except Exception as e:
+            return f"Error: Unexpected error when pulling model '{model_name}': {str(e)}"
 
     def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
         """
