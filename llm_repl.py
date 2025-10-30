@@ -87,6 +87,9 @@ import configparser
 import os
 
 
+# Global scroll position for managing display offset
+scroll_pos = 0
+
 class LLMClient:
     """Client for interacting with LLM APIs supporting OpenAI protocol with tool usage capabilities."""
 
@@ -1068,10 +1071,6 @@ def main_curses(stdscr, args):
     # Output lines: (speaker, text)
     output_lines = []
 
-    # Global scroll position for managing display offset
-    global scroll_pos
-    scroll_pos = 0
-
     # Add welcome message
     output_lines.append(("System", f"Connected to {args.url} using model {args.model}"))
     if args.stream:
@@ -1148,6 +1147,9 @@ def main_curses(stdscr, args):
             When streaming is enabled, this function is called frequently with full_refresh=False
             to update just the latest line, and with full_refresh=True when auto-scrolling occurs.
         """
+        # FIXME
+        scroll_pos = 0
+
         if full_refresh:
             # Full refresh: clear and redraw everything
             output_win.clear()
