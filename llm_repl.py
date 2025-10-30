@@ -1124,11 +1124,11 @@ def main_curses(stdscr, args):
                 update_display()
             continue
         elif user_input == '\x1b[5~':  # Page Up
-            scroll_pos = max(-(len(output_lines) - output_height), scroll_pos - output_height)
+            scroll_pos = max(-(len(output_lines) - output_height), scroll_pos - 1)
             update_display()
             continue
         elif user_input == '\x1b[6~':  # Page Down
-            scroll_pos = min(0, scroll_pos + output_height)
+            scroll_pos = min(0, scroll_pos + 1)
             update_display()
             continue
         
