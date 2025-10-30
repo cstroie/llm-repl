@@ -2,7 +2,7 @@
 """
 LLM REPL - Interactive Command Line Client for Large Language Models
 
-A feature-rich REPL (Read-Eval-Print Loop) client for interacting with Large Language 
+A feature-rich REPL (Read-Eval-Print Loop) client for interacting with Large Language
 Models through a unified API interface. Supports multiple LLM providers including Ollama,
 OpenAI-compatible endpoints, and other APIs following the OpenAI protocol.
 
@@ -30,13 +30,13 @@ Tools Available:
 Usage Examples:
   # Basic usage with Ollama
   python llm_repl.py --url http://localhost:11434 --model llama3
-  
+
   # With configuration file
   python llm_repl.py
-  
+
   # With GUI mode and tools
   python llm_repl.py --gui --tools
-  
+
   # With custom system prompt
   python llm_repl.py --system "You are a helpful coding assistant"
 
@@ -89,11 +89,11 @@ import os
 
 class LLMClient:
     """Client for interacting with LLM APIs supporting OpenAI protocol with tool usage capabilities."""
-    
+
     def __init__(self, base_url: str, model: str, api_key: str = "", system_prompt: str = "", context_size: int = 5, stream: bool = False, tools_enabled: bool = False):
         """
         Initialize the LLM client.
-        
+
         Args:
             base_url (str): Base URL for the LLM API
             model (str): Model name to use
@@ -121,7 +121,7 @@ class LLMClient:
         # Use first alphanumeric part of model name as assistant name
         self.assistant_name = re.sub(r'[^a-zA-Z0-9].*$', '', model) or "LLM"
         self.conversation_history: List[Dict[str, str]] = []
-        
+
         # Define available tools (only if tools are enabled)
         if self.tools_enabled:
             self.tools = {
@@ -130,7 +130,7 @@ class LLMClient:
                 "time": self.get_time,
                 "weather": self.get_weather
             }
-            
+
             # Tool definitions for the LLM
             self.tool_definitions = [
                 {
@@ -197,7 +197,7 @@ class LLMClient:
     def add_to_history(self, role: str, content: str):
         """
         Add a message to conversation history.
-        
+
         Args:
             role (str): Role of the message sender (user, assistant, system, tool)
             content (str): Content of the message
@@ -210,7 +210,7 @@ class LLMClient:
     def get_messages(self) -> List[Dict[str, str]]:
         """
         Get messages with system prompt.
-        
+
         Returns:
             List[Dict[str, str]]: List of messages including system prompt
         """
@@ -223,10 +223,10 @@ class LLMClient:
     def handle_command(self, command: str) -> str:
         """
         Handle system commands that start with '/'.
-        
+
         Args:
             command (str): Command string starting with '/'
-            
+
         Returns:
             str: Command result or "EXIT_COMMAND" for exit commands
         """
@@ -234,7 +234,7 @@ class LLMClient:
         command_parts = command[1:].strip().split(maxsplit=1)
         command_name = command_parts[0]
         command_arg = command_parts[1] if len(command_parts) > 1 else None
-        
+
         if command_name == "exit" or command_name == "quit":
             # Special command to exit - return special marker
             return "EXIT_COMMAND"
@@ -286,7 +286,7 @@ class LLMClient:
     def show_model(self) -> str:
         """
         Show detailed information about the current model.
-        
+
         Returns:
             str: Detailed model information
         """
@@ -299,10 +299,10 @@ class LLMClient:
                     ollama_base_url = ollama_base_url[:-3]  # Remove '/v1'
                 elif '/v1/' in ollama_base_url:
                     ollama_base_url = ollama_base_url.replace('/v1/', '/')
-                
+
                 headers = {"Content-Type": "application/json"}
                 payload = {"name": self.model}
-                
+
                 response = requests.post(
                     f"{ollama_base_url}/api/show",
                     headers=headers,
@@ -310,21 +310,21 @@ class LLMClient:
                     timeout=10
                 )
                 response.raise_for_status()
-                
+
                 try:
                     data = response.json()
                 except json.JSONDecodeError as e:
                     return f"Error: Ollama API returned invalid JSON when showing model '{self.model}'. Details: {str(e)}"
-                
+
                 # Build detailed model information
                 model_info = []
-                
+
                 # Basic model info
                 if "name" in data:
                     model_info.append(f"Model: {data['name']}")
                 else:
                     model_info.append(f"Model: {self.model}")
-                
+
                 # Model family and format
                 if "details" in data and isinstance(data["details"], dict):
                     details = data["details"]
@@ -340,45 +340,45 @@ class LLMClient:
                         model_info.append(f"Parameter Size: {details['parameter_size']}")
                     if "quantization_level" in details:
                         model_info.append(f"Quantization: {details['quantization_level']}")
-                
+
                 # Model file info
                 if "model_file" in data:
                     model_info.append(f"Model File: {data['model_file']}")
-                
+
                 # Model size
                 if "size" in data:
                     model_info.append(f"Size: {self._format_bytes(data['size'])}")
-                
+
                 # System prompt
                 if "system" in data:
                     model_info.append(f"System Prompt: {data['system']}")
-                
+
                 # Template
                 if "template" in data:
                     model_info.append(f"Template: {data['template']}")
-                
+
                 # Modified at
                 if "modified_at" in data:
                     model_info.append(f"Modified: {data['modified_at']}")
-                
+
                 # Description
                 if "description" in data:
                     model_info.append(f"Description: {data['description']}")
-                
+
                 # License
                 if "license" in data:
                     model_info.append(f"License: {data['license']}")
-                
+
                 # Capabilities
                 if "capabilities" in data and data["capabilities"]:
                     model_info.append(f"Capabilities: {', '.join(data['capabilities'])}")
-                
+
                 return "\n".join(model_info)
-                
+
             else:
                 # For non-Ollama endpoints, provide basic information
                 return f"Model: {self.model}\nEndpoint: {self.base_url}"
-                
+
         except requests.exceptions.HTTPError as e:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
@@ -400,10 +400,10 @@ class LLMClient:
     def _format_bytes(self, size: int) -> str:
         """
         Format bytes to human readable format.
-        
+
         Args:
             size (int): Size in bytes
-            
+
         Returns:
             str: Human readable size string
         """
@@ -416,7 +416,7 @@ class LLMClient:
     def show_help(self) -> str:
         """
         Show available commands.
-        
+
         Returns:
             str: Help text with available commands
         """
@@ -441,7 +441,7 @@ Available commands:
     def list_models(self) -> str:
         """
         List available models from the LLM API.
-        
+
         Returns:
             str: List of available models or error message
         """
@@ -449,33 +449,33 @@ Available commands:
             headers = {"Content-Type": "application/json"}
             if self.api_key:
                 headers["Authorization"] = f"Bearer {self.api_key}"
-                
+
             response = requests.get(f"{self.base_url}/models", headers=headers, timeout=10)
             response.raise_for_status()
-            
+
             try:
                 data = response.json()
             except json.JSONDecodeError as e:
                 return f"Error: Server at '{self.base_url}' returned invalid JSON when fetching models. Please verify the endpoint supports the '/models' path and returns valid JSON. Details: {str(e)}"
-            
+
             if "data" in data:
                 if not isinstance(data["data"], list):
                     return f"Error: Invalid models response format from '{self.base_url}'. Expected 'data' to be a list, got {type(data['data'])}"
-                
+
                 models = []
                 for model in data["data"]:
                     if isinstance(model, dict) and "id" in model:
                         models.append(model["id"])
                     else:
                         return f"Error: Invalid model entry in response from '{self.base_url}'. Each model should have an 'id' field."
-                
+
                 if not models:
                     return f"No models available at '{self.base_url}'. This may be normal for some API endpoints that don't expose model listings."
-                
+
                 return "Available models:\n" + "\n".join(f"  - {model}" for model in models)
             else:
                 return f"Error: Models endpoint at '{self.base_url}' returned unexpected format. Expected 'data' field in response. This API may not support model listing or use a different format."
-                
+
         except requests.exceptions.HTTPError as e:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
@@ -501,28 +501,28 @@ Available commands:
     def pull_model(self, model_name: str) -> str:
         """
         Pull a new model from Ollama.
-        
+
         Args:
             model_name (str): Name of the model to pull
-            
+
         Returns:
             str: Result message
         """
         # Check if this is an Ollama endpoint
         if "ollama" not in self.base_url.lower() and ":11434" not in self.base_url:
             return f"Error: /pull command only works with Ollama endpoints. Current endpoint: {self.base_url}"
-        
+
         # Remove any 'v1/' from the base URL for Ollama API calls
         ollama_base_url = self.base_url
         if ollama_base_url.endswith('/v1'):
             ollama_base_url = ollama_base_url[:-3]  # Remove '/v1'
         elif '/v1/' in ollama_base_url:
             ollama_base_url = ollama_base_url.replace('/v1/', '/')
-        
+
         try:
             headers = {"Content-Type": "application/json"}
             payload = {"name": model_name}
-            
+
             response = requests.post(
                 f"{ollama_base_url}/api/pull",
                 headers=headers,
@@ -530,11 +530,11 @@ Available commands:
                 timeout=300  # Model pulling can take a long time
             )
             response.raise_for_status()
-            
+
             # Ollama returns streaming response during model pull
             # For now, just return success message
             return f"Successfully started pulling model '{model_name}'. This may take several minutes depending on the model size. You can check the status with /models once complete."
-            
+
         except requests.exceptions.HTTPError as e:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
@@ -556,19 +556,19 @@ Available commands:
     def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
         """
         Get completion from LLM.
-        
+
         Args:
             user_input (str): User input text
             stdscr (any): Curses screen object for GUI mode (default: None)
             output_lines (list): Output lines list for GUI mode (default: [])
             update_display (callable): Display update function for GUI mode (default: None)
-            
+
         Returns:
             str: LLM response or error message
         """
         # Add user message to history
         self.add_to_history("user", user_input)
-        
+
         # Check if we're using Ollama (based on common Ollama patterns)
         # Ollama has limited tool support, so we disable tools for Ollama endpoints
         is_ollama = "ollama" in self.base_url.lower() or ":11434" in self.base_url
@@ -579,19 +579,19 @@ Available commands:
             "messages": self.get_messages(),
             "stream": self.stream
         }
-        
+
         # Add tool parameters only if tools are enabled and not using Ollama
         # This ensures compatibility with APIs that support the OpenAI tools format
         if self.tools_enabled and not is_ollama:
             payload["tools"] = self.tool_definitions
             payload["tool_choice"] = "auto"
-        
+
         # Make the request
         try:
             headers = {"Content-Type": "application/json"}
             if self.api_key:
                 headers["Authorization"] = f"Bearer {self.api_key}"
-                
+
             response = requests.post(
                 f"{self.base_url}/chat/completions",
                 headers=headers,
@@ -600,7 +600,7 @@ Available commands:
                 timeout=30  # Add timeout to prevent hanging
             )
             response.raise_for_status()
-            
+
             if self.stream:
                 return self.handle_streaming_response(response, stdscr=stdscr, output_lines=output_lines, update_display_func=update_display)
             else:
@@ -608,44 +608,44 @@ Available commands:
                     data = response.json()
                 except json.JSONDecodeError as e:
                     return f"Error: Server returned invalid JSON response. Please check if the API endpoint '{self.base_url}' is correct and supports the OpenAI protocol. Details: {str(e)}"
-                
+
                 if "choices" not in data or len(data["choices"]) == 0:
                     return f"Error: Invalid response format from server. The 'choices' field is missing or empty. Please verify that your API endpoint '{self.base_url}' is compatible with the OpenAI protocol."
-                
+
                 choice = data["choices"][0]
                 if "message" not in choice:
                     return f"Error: Invalid response format from server. The 'message' field is missing from the first choice. Please check your API endpoint configuration."
-                
+
                 message = choice["message"]
-                
+
                 # Check if the model wants to call a tool
                 if "tool_calls" in message and self.tools_enabled:
                     tool_calls = message["tool_calls"]
                     # Add the assistant's response to history (may be empty if only tool calls)
                     self.add_to_history("assistant", message["content"] if message["content"] else "")
-                    
+
                     # Process each tool call requested by the model
                     for tool_call in tool_calls:
                         if "function" not in tool_call:
                             self.add_to_history("tool", "Error: Malformed tool call - missing 'function' field")
                             continue
-                            
+
                         function_name = tool_call["function"].get("name", "unknown")
                         if "arguments" not in tool_call["function"]:
                             self.add_to_history("tool", f"Error: Tool '{function_name}' call missing 'arguments' field")
                             continue
-                        
+
                         try:
                             function_args = json.loads(tool_call["function"]["arguments"])
                         except json.JSONDecodeError as e:
                             self.add_to_history("tool", f"Error: Invalid JSON in arguments for tool '{function_name}': {str(e)}")
                             continue
-                        
+
                         # Execute the tool if it exists
                         if function_name not in self.tools:
                             self.add_to_history("tool", f"Error: Unknown tool '{function_name}'. Available tools: {', '.join(self.tools.keys())}")
                             continue
-                            
+
                         try:
                             result = self.tools[function_name](**function_args)
                             # Add tool response to history for context in next call
@@ -656,7 +656,7 @@ Available commands:
                             # Handle tool execution errors gracefully
                             error_msg = f"Error calling {function_name}: {str(e)}"
                             self.add_to_history("tool", error_msg)
-                    
+
                     # Get final response after tool calls using iterative approach
                     # Add a safeguard to prevent infinite loops
                     max_tool_iterations = 5
@@ -671,45 +671,45 @@ Available commands:
                                 timeout=30
                             )
                             final_response.raise_for_status()
-                            
+
                             try:
                                 final_data = final_response.json()
                             except json.JSONDecodeError as e:
                                 return f"Error: Server returned invalid JSON in tool iteration {iteration + 1}. Details: {str(e)}"
-                            
+
                             if "choices" not in final_data or len(final_data["choices"]) == 0:
                                 return f"Error: Invalid response format in tool iteration {iteration + 1}. The 'choices' field is missing or empty."
-                            
+
                             final_choice = final_data["choices"][0]
                             if "message" not in final_choice:
                                 return f"Error: Invalid response format in tool iteration {iteration + 1}. The 'message' field is missing from the first choice."
-                            
+
                             final_message = final_choice["message"]
-                            
+
                             # Check if there are more tool calls
                             if "tool_calls" in final_message and self.tools_enabled:
                                 # Process additional tool calls
                                 additional_tool_calls = final_message["tool_calls"]
                                 # Add the intermediate assistant response to history
                                 self.add_to_history("assistant", final_message["content"] if final_message["content"] else "")
-                                
+
                                 # Process each additional tool call
                                 for tool_call in additional_tool_calls:
                                     if "function" not in tool_call:
                                         self.add_to_history("tool", f"Error: Malformed tool call in iteration {iteration + 1} - missing 'function' field")
                                         continue
-                                        
+
                                     function_name = tool_call["function"].get("name", "unknown")
                                     if "arguments" not in tool_call["function"]:
                                         self.add_to_history("tool", f"Error: Tool '{function_name}' call in iteration {iteration + 1} missing 'arguments' field")
                                         continue
-                                    
+
                                     try:
                                         function_args = json.loads(tool_call["function"]["arguments"])
                                     except json.JSONDecodeError as e:
                                         self.add_to_history("tool", f"Error: Invalid JSON in arguments for tool '{function_name}' in iteration {iteration + 1}: {str(e)}")
                                         continue
-                                    
+
                                     if function_name in self.tools:
                                         try:
                                             result = self.tools[function_name](**function_args)
@@ -726,7 +726,7 @@ Available commands:
                                 content = final_message["content"]
                                 self.add_to_history("assistant", content)
                                 return content
-                                
+
                         except requests.exceptions.HTTPError as e:
                             if hasattr(e, 'response') and e.response is not None:
                                 status_code = e.response.status_code
@@ -748,7 +748,7 @@ Available commands:
                             return f"Error: Connection failed to '{self.base_url}'. Please check: 1) The server is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
                         except Exception as e:
                             return f"Error processing response in tool iteration {iteration + 1}: {str(e)}"
-                    
+
                     # If we've exhausted all iterations
                     return f"Error: Reached maximum tool iteration limit ({max_tool_iterations}). The conversation may be stuck in a tool calling loop. Please rephrase your request or try a different approach."
                 elif "tool_calls" in message and not self.tools_enabled:
@@ -760,7 +760,7 @@ Available commands:
                     content = message["content"]
                     self.add_to_history("assistant", content)
                     return content
-                
+
         except requests.exceptions.HTTPError as e:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
@@ -786,24 +786,24 @@ Available commands:
     def handle_streaming_response(self, response, stdscr=None, output_lines=None, update_display_func=None) -> str:
         """
         Handle streaming response from the LLM.
-        
+
         Args:
             response: Streaming response object
             stdscr (any): Curses screen object for GUI mode (default: None)
             output_lines (list): Output lines list for GUI mode (default: None)
             update_display_func (callable): Display update function for GUI mode (default: None)
-            
+
         Returns:
             str: Complete response text
         """
         full_response = ""
-        
+
         # For GUI mode, ensure we have a proper output structure
         if stdscr and output_lines is not None:
             # Add initial empty assistant line if needed
             if not output_lines or output_lines[-1][0] != self.assistant_name:
                 output_lines.append((self.assistant_name, ""))
-        
+
         for line in response.iter_lines():
             if line:
                 decoded_line = line.decode('utf-8')
@@ -812,7 +812,7 @@ Available commands:
                     data_str = decoded_line[6:]
                     if data_str == "[DONE]":
                         break
-                    
+
                     try:
                         chunk_data = json.loads(data_str)
                         if "choices" in chunk_data and len(chunk_data["choices"]) > 0:
@@ -834,11 +834,11 @@ Available commands:
                                         stdscr.refresh()  # Refresh the screen to show updates
                                 else:
                                     print(content, end="", flush=True)
-                                    
+
                     except json.JSONDecodeError:
                         # Skip invalid JSON lines
-                        pass  
-        
+                        pass
+
         if not (stdscr and output_lines is not None):
             print()  # New line after streaming is complete
         self.add_to_history("assistant", full_response)
@@ -847,10 +847,10 @@ Available commands:
     def fetch_web(self, url: str) -> str:
         """
         Fetch content from a URL.
-        
+
         Args:
             url (str): URL to fetch
-            
+
         Returns:
             str: Content from URL or error message
         """
@@ -858,25 +858,25 @@ Available commands:
             # Validate URL scheme
             if not url.lower().startswith(('http://', 'https://')):
                 return f"Error: Invalid URL scheme. Only HTTP and HTTPS URLs are allowed. Provided: {url}"
-            
+
             response = requests.get(url, timeout=15, headers={
                 'User-Agent': 'LLM-REPL/1.0'
             })
             response.raise_for_status()
-            
+
             # Check content type
             content_type = response.headers.get('content-type', '').lower()
             if 'text' not in content_type and 'html' not in content_type:
                 return f"Warning: URL {url} returned non-text content (type: {content_type}). Attempting to process anyway..."
-            
+
             # Limit content length
             max_chars = 2000
             content = response.text[:max_chars]
             if len(response.text) > max_chars:
                 content += f"\n\n[Content truncated at {max_chars} characters]"
-            
+
             return f"Content from {url} (Content-Type: {content_type}):\n{content}"
-            
+
         except requests.exceptions.HTTPError as e:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
@@ -900,7 +900,7 @@ Available commands:
     def get_date(self) -> str:
         """
         Get current date.
-        
+
         Returns:
             str: Current date in YYYY-MM-DD format
         """
@@ -909,7 +909,7 @@ Available commands:
     def get_time(self) -> str:
         """
         Get current time.
-        
+
         Returns:
             str: Current time in HH:MM:SS format
         """
@@ -918,10 +918,10 @@ Available commands:
     def get_weather(self, location: str) -> str:
         """
         Get weather for a location using wttr.in.
-        
+
         Args:
             location (str): Location to get weather for
-            
+
         Returns:
             str: Weather information or error message
         """
@@ -929,26 +929,26 @@ Available commands:
             # Validate location
             if not location or len(location.strip()) == 0:
                 return "Error: Location cannot be empty. Please provide a valid location name."
-            
+
             if len(location) > 100:
                 return f"Error: Location name too long ({len(location)} characters). Maximum allowed is 100 characters."
-            
+
             # Clean location for URL
             clean_location = location.strip().replace(' ', '+')
-            
+
             response = requests.get(f"https://wttr.in/{clean_location}?format=3", timeout=10, headers={
                 'User-Agent': 'LLM-REPL/1.0'
             })
             response.raise_for_status()
-            
+
             weather_data = response.text.strip()
-            
+
             # Check if we got a valid response
             if not weather_data or weather_data.lower().startswith('error'):
                 return f"Error: Weather service could not find weather data for '{location}'. Please check: 1) Location name spelling, 2) Try a more specific location (city, country), 3) Location might not be supported by the weather service."
-            
+
             return f"Weather for {location}:\n{weather_data}"
-            
+
         except requests.exceptions.HTTPError as e:
             if hasattr(e, 'response') and e.response is not None:
                 status_code = e.response.status_code
@@ -972,7 +972,7 @@ Available commands:
 def main_curses(stdscr, args):
     """
     Main function using curses for IRC-like interface.
-    
+
     Args:
         stdscr: Curses screen object
         args: Command line arguments
@@ -983,10 +983,10 @@ def main_curses(stdscr, args):
     curses.init_pair(2, curses.COLOR_CYAN, curses.COLOR_BLACK)   # Assistant messages
     curses.init_pair(3, curses.COLOR_YELLOW, curses.COLOR_BLACK) # System messages
     curses.init_pair(4, curses.COLOR_WHITE, curses.COLOR_BLUE)   # Title/status bar
-    
+
     # Get screen dimensions
     height, width = stdscr.getmaxyx()
-    
+
     # Create windows
     title_win = curses.newwin(1, width, 0, 0)
     output_height = height - 3
@@ -994,19 +994,19 @@ def main_curses(stdscr, args):
     output_win.scrollok(True)
     status_win = curses.newwin(1, width, height - 2, 0)
     input_win = curses.newwin(1, width, height - 1, 0)
-    
+
     # Show cursor
     curses.curs_set(1)
-    
+
     # Initialize client
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
-    
+
     # Output lines: (speaker, text)
     output_lines = []
-    
+
     # Scroll position
     scroll_pos = 0
-    
+
     # Add welcome message
     output_lines.append(("System", f"Connected to {args.url} using model {args.model}"))
     if args.stream:
@@ -1016,20 +1016,20 @@ def main_curses(stdscr, args):
     output_lines.append(("System", "Type '/exit' or '/quit' to end the session"))
     output_lines.append(("System", "Use /help to show available commands"))
     output_lines.append(("System", "Use Page Up/Page Down to scroll"))
-    
+
     def split_at_word_boundaries(text, width, first_prefix = "", continuation_prefix = ""):
         """
         Split text at word boundaries to fit within specified width.
-        
+
         This function handles text wrapping while preserving existing line breaks
         and applying appropriate prefixes to first and continuation lines.
-        
+
         Args:
             text (str): Text to split
             width (int): Maximum width for each line
             first_prefix (str): Prefix for the first line (default: "")
             continuation_prefix (str): Prefix for continuation lines (default: "")
-            
+
         Returns:
             list: List of wrapped lines with appropriate prefixes
         """
@@ -1053,11 +1053,13 @@ def main_curses(stdscr, args):
                 line = line[split_pos:].lstrip()
             # Add the final part of the line (or the whole line if it fits)
             lines.append(f"{prefix}{line}")
+            # Switch to continuation prefix for subsequent lines
+            prefix = continuation_prefix
         return lines
 
     def update_display(full_refresh=True):
         """Update the display with output lines
-        
+
         Args:
             full_refresh (bool): If True, refresh the entire output window.
                                If False, only update the last line (for streaming optimization).
@@ -1065,11 +1067,11 @@ def main_curses(stdscr, args):
         if full_refresh:
             # Full refresh: clear and redraw everything
             output_win.clear()
-            
+
             # First, calculate the total number of display lines needed
             total_display_lines = 0
             display_lines = []  # List of (line, color) tuples
-            
+
             prev_speaker = None
             for speaker, text in output_lines:
                 # Determine color based on speaker
@@ -1079,29 +1081,19 @@ def main_curses(stdscr, args):
                     color = curses.color_pair(2)  # Cyan
                 else:  # System messages
                     color = curses.color_pair(3)  # Yellow
-                
+
                 # Create prefix for first line and continuation prefix for subsequent lines
                 speaker_prefix = f"{speaker}: "
-                continuation_prefix = " " * len(speaker_prefix)
-                
+                cont_prefix = " " * len(speaker_prefix)
+
                 # Split text into wrapped lines
-                wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
-                
+                wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, cont_prefix)
+
                 # Add wrapped lines to display lines with their color
-                # Check if speaker changed to use appropriate prefix
-                for i, line in enumerate(wrapped_lines):
-                    # If this is the first line of a new speaker's message
-                    # OR if the speaker is different from the previous line
-                    if i == 0 or speaker != prev_speaker:
-                        # Use the full speaker prefix
-                        formatted_line = line.replace(continuation_prefix, speaker_prefix, 1)
-                    else:
-                        # Use continuation prefix for same speaker continuation lines
-                        formatted_line = line
-                    display_lines.append((formatted_line, color))
-                    prev_speaker = speaker
+                for line in wrapped_lines:
+                    display_lines.append((line, color))
                     total_display_lines += 1
-            
+
             # Calculate which display lines to show based on scroll position
             # scroll_pos = 0 means scrolled to bottom (showing most recent messages)
             # scroll_pos < 0 means scrolled up (showing older messages)
@@ -1109,13 +1101,13 @@ def main_curses(stdscr, args):
             start_line = max(0, total_display_lines - output_height + scroll_pos)
             # end_line is the index after the last line to display
             end_line = min(start_line + output_height, total_display_lines)
-            
+
             # Display the calculated lines
             y = 0
             for i in range(start_line, end_line):
                 if i >= len(display_lines):
                     break
-                    
+
                 line, color = display_lines[i]
                 if y < output_height:
                     try:
@@ -1123,16 +1115,16 @@ def main_curses(stdscr, args):
                         y += 1
                     except curses.error:
                         pass  # Ignore if we go off screen
-            
+
             output_win.refresh()
         else:
             # Incremental update: only update the last line
             if not output_lines:
                 return
-            
+
             # Get the last message
             last_speaker, last_text = output_lines[-1]
-            
+
             # Determine color based on speaker
             if last_speaker == client.user_name:
                 color = curses.color_pair(1)  # Green
@@ -1140,11 +1132,11 @@ def main_curses(stdscr, args):
                 color = curses.color_pair(2)  # Cyan
             else:  # System messages
                 color = curses.color_pair(3)  # Yellow
-            
+
             # Calculate the position of the last line in the display
             total_display_lines = 0
             display_lines = []
-            
+
             for speaker, text in output_lines:
                 # Determine color based on speaker
                 if speaker == client.user_name:
@@ -1153,28 +1145,28 @@ def main_curses(stdscr, args):
                     line_color = curses.color_pair(2)  # Cyan
                 else:  # System messages
                     line_color = curses.color_pair(3)  # Yellow
-                
+
                 # Create prefix for first line and continuation prefix for subsequent lines
                 speaker_prefix = f"{speaker}: "
-                continuation_prefix = " " * len(speaker_prefix)
-                
+                cont_prefix = " " * len(speaker_prefix)
+
                 # Split text into wrapped lines
-                wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, continuation_prefix)
-                
+                wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, cont_prefix)
+
                 # Add wrapped lines to display lines with their color
                 for line in wrapped_lines:
                     display_lines.append((line, line_color))
                     total_display_lines += 1
-            
+
             # Calculate which display lines to show based on scroll position
             start_line = max(0, total_display_lines - output_height + scroll_pos)
             end_line = min(start_line + output_height, total_display_lines)
-            
+
             # Check if the last line is visible
             if total_display_lines - 1 >= start_line and total_display_lines - 1 < end_line:
                 # Calculate the y position of the last line
                 y_pos = total_display_lines - 1 - start_line
-                
+
                 # Clear and redraw just the last line
                 try:
                     output_win.move(y_pos, 0)
@@ -1182,9 +1174,9 @@ def main_curses(stdscr, args):
                     # Get the last wrapped line of the last message
                     last_speaker, last_text = output_lines[-1]
                     speaker_prefix = f"{last_speaker}: "
-                    continuation_prefix = " " * len(speaker_prefix)
-                    wrapped_lines = split_at_word_boundaries(f"{last_text}", width - 2, speaker_prefix, continuation_prefix)
-                    
+                    cont_prefix = " " * len(speaker_prefix)
+                    wrapped_lines = split_at_word_boundaries(f"{text}", width - 2, speaker_prefix, cont_prefix)
+
                     if wrapped_lines:
                         last_line = wrapped_lines[-1]
                         output_win.addstr(y_pos, 0, last_line, color)
@@ -1192,7 +1184,7 @@ def main_curses(stdscr, args):
                 except curses.error:
                     # If there's an error, do a full refresh
                     update_display(full_refresh=True)
-    
+
     def update_title():
         """Update the title bar"""
         title_win.clear()
@@ -1210,7 +1202,7 @@ def main_curses(stdscr, args):
             # Fallback if addstr fails
             pass
         title_win.refresh()
-    
+
     def update_status(status_text=""):
         """Update the status bar"""
         status_win.clear()
@@ -1231,30 +1223,30 @@ def main_curses(stdscr, args):
             # Fallback if addstr fails
             pass
         status_win.refresh()
-    
+
     # Initial display
     update_title()
     update_status()
     update_display()
-    
+
     # Main loop
     while True:
         # Get input
         input_win.clear()
         input_win.addstr(0, 0, "> ")
         input_win.refresh()
-        
+
         # Use curses to get input character by character to handle special keys
         curses.curs_set(1)
         curses.echo()
-        
+
         user_input = ""
         cursor_pos = 2  # Position after "> "
-        
+
         while True:
             # Get single character
             ch = input_win.getch()
-            
+
             # Handle special keys
             if ch == curses.KEY_UP or ch == 259:  # Up arrow
                 if scroll_pos > -(len(output_lines) - output_height):
@@ -1309,17 +1301,17 @@ def main_curses(stdscr, args):
                 input_win.move(0, cursor_pos)
                 input_win.refresh()
                 continue
-        
+
         curses.noecho()
-        
+
         # Clear input area immediately
         input_win.clear()
         input_win.refresh()
-        
-        # Process input         
+
+        # Process input
         if not user_input:
             continue
-            
+
         # Handle commands
         if user_input.startswith("/"):
             # Handle commands and display output
@@ -1346,13 +1338,13 @@ def main_curses(stdscr, args):
             # Reset scroll to bottom when new message is added
             scroll_pos = 0
             update_display()
-            
+
             # Show "Assistant is typing..." indicator
             update_status(f"{client.assistant_name} is typing...")
             input_win.refresh()
-        
+
             # Get response from LLM
-            if args.stream:           
+            if args.stream:
                 try:
                     response = client.chat_completion(user_input, stdscr=output_win, output_lines=output_lines, update_display=update_display)
                 except requests.exceptions.RequestException as e:
@@ -1386,13 +1378,13 @@ def main_curses(stdscr, args):
 def main_terminal(args):
     """
     Main function for terminal-based interface.
-    
+
     Args:
         args: Command line arguments
     """
     # Original terminal interface
     client = LLMClient(args.url, args.model, args.key, args.system, args.context, args.stream, args.tools)
-    
+
     if args.key:
         print(f"LLM Client connected to {args.url} using model {args.model} with API key")
     else:
@@ -1405,7 +1397,7 @@ def main_terminal(args):
     print(f"Assistant: {client.assistant_name}")
     print("Type '/exit' or '/quit' to end the session")
     print("Use /help to show available commands")
-    
+
     while True:
         try:
             # Get user input
@@ -1413,7 +1405,7 @@ def main_terminal(args):
             # Skip empty input
             if not user_input:
                 continue
-            
+
             # Handle system commands directly
             if user_input.startswith("/"):
                 result = client.handle_command(user_input)
@@ -1423,7 +1415,7 @@ def main_terminal(args):
                     break
                 print(result)
                 continue
-            
+
             # Get response from LLM
             response = client.chat_completion(user_input)
             # FIXME: the name is not printed for streaming mode
@@ -1434,7 +1426,7 @@ def main_terminal(args):
                 print(response)
             elif not response and not args.stream:
                 print(f"\n{client.assistant_name}: ", end="")
-            
+
         except KeyboardInterrupt:
             print("\n\nGoodbye!")
             break
@@ -1446,15 +1438,15 @@ def main_terminal(args):
 def read_config_file(config_path: str = None) -> Dict[str, Any]:
     """
     Read configuration from INI file.
-    
+
     Args:
         config_path (str): Path to config file (default: None, will search for default locations)
-        
+
     Returns:
         Dict[str, Any]: Configuration dictionary
     """
     config = {}
-    
+
     # If no config path specified, search for default locations
     if config_path is None:
         # Search in order: current directory, home directory
@@ -1464,34 +1456,34 @@ def read_config_file(config_path: str = None) -> Dict[str, Any]:
             os.path.join(home_dir, ".llm_repl.ini"),  # Home directory
             os.path.join(home_dir, ".config", "llm_repl.ini"),  # Home config directory
         ]
-        
+
         for path in config_paths:
             if os.path.isfile(path):
                 config_path = path
                 break
-    
+
     if config_path and os.path.isfile(config_path):
         try:
             parser = configparser.ConfigParser()
             parser.read(config_path)
-            
+
             # Read server settings
             if parser.has_section('server'):
                 if parser.has_option('server', 'url'):
                     config['url'] = parser.get('server', 'url')
-            
+
             # Read model settings
             if parser.has_section('model'):
                 if parser.has_option('model', 'model'):
                     config['model'] = parser.get('model', 'model')
-            
+
             # Read authentication settings
             if parser.has_section('authentication'):
                 if parser.has_option('authentication', 'api_key'):
                     api_key = parser.get('authentication', 'api_key')
                     if api_key and api_key.strip():  # Only use non-empty API keys
                         config['key'] = api_key.strip()
-            
+
             # Read defaults
             if parser.has_section('defaults'):
                 if parser.has_option('defaults', 'system'):
@@ -1505,16 +1497,16 @@ def read_config_file(config_path: str = None) -> Dict[str, Any]:
                     config['stream'] = parser.getboolean('defaults', 'stream')
                 if parser.has_option('defaults', 'tools'):
                     config['tools'] = parser.getboolean('defaults', 'tools')
-            
+
             return config
-            
+
         except configparser.Error as e:
             print(f"Warning: Error parsing config file {config_path}: {e}", file=sys.stderr)
             return {}
         except Exception as e:
             print(f"Warning: Error reading config file {config_path}: {e}", file=sys.stderr)
             return {}
-    
+
     return {}
 
 
@@ -1522,7 +1514,7 @@ def main():
     """Main entry point for the LLM REPL client."""
     # Read configuration file (will use default locations if no --config specified)
     config = read_config_file()
-    
+
     parser = argparse.ArgumentParser(
         description="REPL LLM Client",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1533,20 +1525,20 @@ Configuration File Support:
   1. llm_repl.ini (current directory)
   2. ~/.llm_repl.ini (home directory)
   3. ~/.config/llm_repl.ini (home config directory)
-  
+
   Command line arguments override config file settings.
-  
+
   Example config file format:
-  
+
   [server]
   url = http://localhost:11434
-  
+
   [model]
   model = llama3
-  
+
   [authentication]
   api_key = your_api_key_here
-  
+
   [defaults]
   system = You are a helpful assistant.
   context = 5
@@ -1563,17 +1555,17 @@ Configuration File Support:
     parser.add_argument("--stream", action="store_true", help="Enable streaming response")
     parser.add_argument("--tools", action="store_true", help="Enable tool usage")
     parser.add_argument("--gui", action="store_true", help="Use curses-based GUI interface")
-    
+
     args = parser.parse_args()
-    
+
     # Read config file if specified
     if args.config:
         config = read_config_file(args.config)
-    
+
     # Merge config file settings with command line arguments
     # Command line arguments take precedence
     final_args = {}
-    
+
     # Use config file values as defaults, override with command line arguments
     final_args['url'] = args.url or config.get('url', '')
     final_args['model'] = args.model or config.get('model', '')
@@ -1583,28 +1575,28 @@ Configuration File Support:
     final_args['stream'] = args.stream or config.get('stream', False)
     final_args['tools'] = args.tools or config.get('tools', False)
     final_args['gui'] = args.gui
-    
+
     # Validate required arguments
     if not final_args['url']:
         print("Error: URL is required. Specify --url or configure it in a config file.", file=sys.stderr)
         sys.exit(1)
-    
+
     if not final_args['model']:
         print("Error: Model is required. Specify --model or configure it in a config file.", file=sys.stderr)
         sys.exit(1)
-    
+
     # Convert stream and tools to proper types
     final_args['stream'] = bool(final_args['stream'])
     final_args['tools'] = bool(final_args['tools'])
-    
+
     # Create args namespace for compatibility with existing functions
     class ArgsNamespace:
         def __init__(self, **kwargs):
             for key, value in kwargs.items():
                 setattr(self, key, value)
-    
+
     final_args_obj = ArgsNamespace(**final_args)
-    
+
     if args.config or config:
         print(f"Loaded configuration from {args.config if args.config else 'default location'}")
         if config:
@@ -1625,11 +1617,11 @@ Configuration File Support:
                         'stream': str(config.get('stream', 'Not set')),
                         'tools': str(config.get('tools', 'Not set'))
                     }
-                
+
                 print(f"  [{section}]")
                 for key, value in section_config.items():
                     print(f"    {key} = {value}")
-    
+
     if final_args['gui']:
         # Use curses interface
         curses.wrapper(main_curses, final_args_obj)
