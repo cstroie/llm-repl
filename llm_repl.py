@@ -1107,30 +1107,73 @@ def main_curses(stdscr, args):
         input_win.addstr(0, 0, "> ")
         input_win.refresh()
         
-        # Get user input
+        # Use curses to get input character by character to handle special keys
+        curses.curs_set(1)
         curses.echo()
-        user_input = input_win.getstr(0, 2, width - 3).decode('utf-8')
-        curses.noecho()
         
-        # Handle scrolling keys
-        if user_input == '\x1b[A':  # Up arrow
-            if scroll_pos > -(len(output_lines) - output_height):
-                scroll_pos -= 1
+        user_input = ""
+        cursor_pos = 2  # Position after "> "
+        
+        while True:
+            # Get single character
+            ch = input_win.getch()
+            
+            # Handle special keys
+            if ch == curses.KEY_UP or ch == 259:  # Up arrow
+                if scroll_pos > -(len(output_lines) - output_height):
+                    scroll_pos -= 1
+                    update_display()
+                input_win.move(0, cursor_pos)  # Keep cursor in input field
+                input_win.refresh()
+                continue
+            elif ch == curses.KEY_DOWN or ch == 258:  # Down arrow
+                if scroll_pos < 0:
+                    scroll_pos += 1
+                    update_display()
+                input_win.move(0, cursor_pos)  # Keep cursor in input field
+                input_win.refresh()
+                continue
+            elif ch == curses.KEY_NPAGE or ch == 338:  # Page Down
+                scroll_pos = min(0, scroll_pos + 1)
                 update_display()
-            continue
-        elif user_input == '\x1b[B':  # Down arrow
-            if scroll_pos < 0:
-                scroll_pos += 1
+                input_win.move(0, cursor_pos)  # Keep cursor in input field
+                input_win.refresh()
+                continue
+            elif ch == curses.KEY_PPAGE or ch == 339:  # Page Up
+                scroll_pos = max(-(len(output_lines) - output_height), scroll_pos - 1)
                 update_display()
-            continue
-        elif user_input == '\x1b[5~':  # Page Up
-            scroll_pos = max(-(len(output_lines) - output_height), scroll_pos - 1)
-            update_display()
-            continue
-        elif user_input == '\x1b[6~':  # Page Down
-            scroll_pos = min(0, scroll_pos + 1)
-            update_display()
-            continue
+                input_win.move(0, cursor_pos)  # Keep cursor in input field
+                input_win.refresh()
+                continue
+            elif ch == ord('\n') or ch == ord('\r'):  # Enter key
+                break
+            elif ch == 127 or ch == curses.KEY_BACKSPACE:  # Backspace
+                if len(user_input) > 0 and cursor_pos > 2:
+                    user_input = user_input[:-1]
+                    cursor_pos -= 1
+                    # Redraw input line
+                    input_win.move(0, 2)
+                    input_win.clrtoeol()
+                    input_win.addstr(0, 0, f"> {user_input}")
+                    input_win.move(0, cursor_pos)
+                    input_win.refresh()
+                input_win.move(0, cursor_pos)
+                input_win.refresh()
+                continue
+            elif ch >= 32 and ch <= 126:  # Printable characters
+                user_input += chr(ch)
+                cursor_pos += 1
+                input_win.addstr(0, cursor_pos - 1, chr(ch))
+                input_win.move(0, cursor_pos)
+                input_win.refresh()
+                continue
+            else:
+                # Ignore other special keys
+                input_win.move(0, cursor_pos)
+                input_win.refresh()
+                continue
+        
+        curses.noecho()
         
         # Clear input area immediately
         input_win.clear()
