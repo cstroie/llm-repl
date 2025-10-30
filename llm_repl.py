@@ -280,11 +280,24 @@ class LLMClient:
             else:
                 result = f"Current system prompt: {self.system_prompt}"
             return result
+        elif command_name == "stream":
+            if command_arg:
+                if command_arg.lower() == "on":
+                    self.stream = True
+                    result = "Streaming enabled"
+                elif command_arg.lower() == "off":
+                    self.stream = False
+                    result = "Streaming disabled"
+                else:
+                    result = "Usage: /stream ON or /stream OFF"
+            else:
+                result = f"Streaming is {'ON' if self.stream else 'OFF'}"
+            return result
         elif command_name == "help":
             result = self.show_help()
             return result
         else:
-            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /system, /url"
+            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /stream, /system, /url"
             return result
 
 
@@ -306,6 +319,8 @@ Available commands:
   /nick          - Show current nickname
   /nick NAME     - Change nickname to NAME
   /quit          - Exit the application
+  /stream        - Show current streaming status
+  /stream ON/OFF - Enable/disable streaming
   /system        - Show current system prompt
   /system PROMPT - Change system prompt to PROMPT
   /url           - Show current API URL
