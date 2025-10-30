@@ -231,6 +231,129 @@ class LLMClient:
             result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /pull, /quit, /system, /url"
             return result
 
+    def show_model(self) -> str:
+        """
+        Show detailed information about the current model.
+        
+        Returns:
+            str: Detailed model information
+        """
+        try:
+            # Check if this is an Ollama endpoint
+            if "ollama" in self.base_url.lower():
+                headers = {"Content-Type": "application/json"}
+                payload = {"name": self.model}
+                
+                response = requests.post(
+                    f"{self.base_url}/api/show",
+                    headers=headers,
+                    json=payload,
+                    timeout=10
+                )
+                response.raise_for_status()
+                
+                try:
+                    data = response.json()
+                except json.JSONDecodeError as e:
+                    return f"Error: Ollama API returned invalid JSON when showing model '{self.model}'. Details: {str(e)}"
+                
+                # Build detailed model information
+                model_info = []
+                
+                # Basic model info
+                if "name" in data:
+                    model_info.append(f"Model: {data['name']}")
+                else:
+                    model_info.append(f"Model: {self.model}")
+                
+                # Model family and format
+                if "details" in data and isinstance(data["details"], dict):
+                    details = data["details"]
+                    if "parent_model" in details:
+                        model_info.append(f"Parent Model: {details['parent_model']}")
+                    if "format" in details:
+                        model_info.append(f"Format: {details['format']}")
+                    if "family" in details:
+                        model_info.append(f"Family: {details['family']}")
+                    if "families" in details and details["families"]:
+                        model_info.append(f"Families: {', '.join(details['families'])}")
+                    if "parameter_size" in details:
+                        model_info.append(f"Parameter Size: {details['parameter_size']}")
+                    if "quantization_level" in details:
+                        model_info.append(f"Quantization: {details['quantization_level']}")
+                
+                # Model file info
+                if "model_file" in data:
+                    model_info.append(f"Model File: {data['model_file']}")
+                
+                # Model size
+                if "size" in data:
+                    model_info.append(f"Size: {self._format_bytes(data['size'])}")
+                
+                # System prompt
+                if "system" in data:
+                    model_info.append(f"System Prompt: {data['system']}")
+                
+                # Template
+                if "template" in data:
+                    model_info.append(f"Template: {data['template']}")
+                
+                # Modified at
+                if "modified_at" in data:
+                    model_info.append(f"Modified: {data['modified_at']}")
+                
+                # Description
+                if "description" in data:
+                    model_info.append(f"Description: {data['description']}")
+                
+                # License
+                if "license" in data:
+                    model_info.append(f"License: {data['license']}")
+                
+                # Capabilities
+                if "capabilities" in data and data["capabilities"]:
+                    model_info.append(f"Capabilities: {', '.join(data['capabilities'])}")
+                
+                return "\n".join(model_info)
+                
+            else:
+                # For non-Ollama endpoints, provide basic information
+                return f"Model: {self.model}\nEndpoint: {self.base_url}"
+                
+        except requests.exceptions.HTTPError as e:
+            if hasattr(e, 'response') and e.response is not None:
+                status_code = e.response.status_code
+                if status_code == 404:
+                    return f"Error: Model '{self.model}' not found in Ollama. Please check the model name with '/models'."
+                elif status_code >= 500:
+                    return f"Error: Ollama server error when showing model '{self.model}'. Please try again later. Status code: {status_code}"
+                else:
+                    return f"Error: HTTP error {status_code} when showing model '{self.model}'. Please check the model name and try again."
+            else:
+                return f"Error: HTTP error when showing model '{self.model}': {str(e)}"
+        except requests.exceptions.Timeout:
+            return f"Error: Timeout when showing model '{self.model}'. The operation took too long."
+        except requests.exceptions.ConnectionError as e:
+            return f"Error: Connection failed when showing model '{self.model}'. Please check: 1) Ollama is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
+        except Exception as e:
+            return f"Error: Unexpected error when showing model '{self.model}': {str(e)}"
+
+    def _format_bytes(self, size: int) -> str:
+        """
+        Format bytes to human readable format.
+        
+        Args:
+            size (int): Size in bytes
+            
+        Returns:
+            str: Human readable size string
+        """
+        for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
+            if size < 1024.0:
+                return f"{size:.1f} {unit}"
+            size /= 1024.0
+        return f"{size:.1f} PB"
+
     def show_help(self) -> str:
         """
         Show available commands.
@@ -242,7 +365,7 @@ class LLMClient:
 Available commands:
   /exit          - Exit the application
   /help          - Show this help message
-  /model         - Show current model
+  /model         - Show current model details
   /model NAME    - Change to model NAME
   /models        - List available models
   /nick          - Show current nickname
