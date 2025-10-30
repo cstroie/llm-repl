@@ -293,11 +293,28 @@ class LLMClient:
             else:
                 result = f"Streaming is {'ON' if self.stream else 'OFF'}"
             return result
+        elif command_name == "tools":
+            if command_arg:
+                if command_arg.lower() == "on":
+                    self.tools_enabled = True
+                    result = "Tools enabled"
+                elif command_arg.lower() == "off":
+                    self.tools_enabled = False
+                    result = "Tools disabled"
+                else:
+                    result = "Usage: /tools ON or /tools OFF"
+            else:
+                if self.tools_enabled:
+                    tool_names = ", ".join(self.tools.keys())
+                    result = f"Tools are ON. Available tools: {tool_names}"
+                else:
+                    result = "Tools are OFF"
+            return result
         elif command_name == "help":
             result = self.show_help()
             return result
         else:
-            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /stream, /system, /url"
+            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /stream, /system, /tools, /url"
             return result
 
 
@@ -323,6 +340,8 @@ Available commands:
   /stream ON/OFF - Enable/disable streaming
   /system        - Show current system prompt
   /system PROMPT - Change system prompt to PROMPT
+  /tools         - Show current tools status
+  /tools ON/OFF  - Enable/disable tools
   /url           - Show current API URL
   /url URL       - Change API URL to URL
         """.strip()
