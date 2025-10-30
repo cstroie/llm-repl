@@ -241,11 +241,18 @@ class LLMClient:
         try:
             # Check if this is an Ollama endpoint
             if "ollama" in self.base_url.lower():
+                # Remove any 'v1/' from the base URL for Ollama API calls
+                ollama_base_url = self.base_url
+                if ollama_base_url.endswith('/v1'):
+                    ollama_base_url = ollama_base_url[:-3]  # Remove '/v1'
+                elif '/v1/' in ollama_base_url:
+                    ollama_base_url = ollama_base_url.replace('/v1/', '/')
+                
                 headers = {"Content-Type": "application/json"}
                 payload = {"name": self.model}
                 
                 response = requests.post(
-                    f"{self.base_url}/api/show",
+                    f"{ollama_base_url}/api/show",
                     headers=headers,
                     json=payload,
                     timeout=10
