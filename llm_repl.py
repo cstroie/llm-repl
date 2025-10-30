@@ -1289,6 +1289,7 @@ def main_curses(stdscr, args):
             scroll_pos = 0
             update_display()
             update_status()  # Update status in case settings changed
+            update_title()   # Update title in case model changed
             # Clear typing indicator
             input_win.clear()
             input_win.addstr(0, 0, "> ")
