@@ -194,7 +194,7 @@ class LLMClient:
                 self.model = command_arg
                 result = f"Model changed to: {self.model}"
             else:
-                result = f"Current model: {self.model}"
+                result = self.show_model()
             return result
         elif command_name == "pull":
             if command_arg:
