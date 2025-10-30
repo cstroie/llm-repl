@@ -1121,6 +1121,9 @@ def main_curses(stdscr, args):
             prefix = continuation_prefix
         return lines
 
+    # Persistent variable to track total display lines across function calls
+    _previous_total_lines = 0
+    
     def update_display(full_refresh=True):
         """
         Update the curses output window with the latest conversation content.
@@ -1147,8 +1150,8 @@ def main_curses(stdscr, args):
             When streaming is enabled, this function is called frequently with full_refresh=False
             to update just the latest line, and with full_refresh=True when auto-scrolling occurs.
         """
-        # FIXME
-        scroll_pos = 0
+        # Use global scroll_pos variable
+        global scroll_pos
 
         if full_refresh:
             # Full refresh: clear and redraw everything
@@ -1179,6 +1182,10 @@ def main_curses(stdscr, args):
                 for line in wrapped_lines:
                     display_lines.append((line, color))
                     total_display_lines += 1
+
+            # Update persistent tracking variable
+            nonlocal _previous_total_lines
+            _previous_total_lines = total_display_lines
 
             # Calculate which display lines to show based on scroll position
             # scroll_pos = 0 means scrolled to bottom (showing most recent messages)
@@ -1253,13 +1260,17 @@ def main_curses(stdscr, args):
                 # Calculate the y position of the last line
                 y_pos = total_display_lines - 1 - start_line
 
-                # If the last line is at the bottom of the visible area, scroll up first
-                if y_pos >= output_height - 1:
+                # Only scroll if the last line is at the bottom AND total_display_lines has increased
+                lines_increased = total_display_lines > _previous_total_lines
+                if y_pos >= output_height - 1 and lines_increased:
                     # Scroll the window up by 1 line to make space
                     output_win.scroll()
                     # Adjust scroll position to maintain view
                     scroll_pos -= 1
                     y_pos = output_height - 1  # Last visible line
+
+                # Update persistent tracking variable
+                _previous_total_lines = total_display_lines
 
                 # Clear and redraw just the last line
                 try:
@@ -1278,6 +1289,9 @@ def main_curses(stdscr, args):
                 except curses.error:
                     # If there's an error, do a full refresh
                     update_display(full_refresh=True)
+            else:
+                # Update tracking variable even when last line is not visible
+                _previous_total_lines = total_display_lines
 
     def update_title():
         """Update the title bar"""
