@@ -257,15 +257,8 @@ class LLMClient:
                 self.model = command_arg
                 result = f"Model changed to: {self.model}"
             else:
-                result = self.show_model()
+                result = f"Current model: {self.model}"
             return result
-        elif command_name == "pull":
-            if command_arg:
-                result = self.pull_model(command_arg)
-                return result
-            else:
-                result = "Usage: /pull <model_name>. Example: /pull llama3:1b"
-                return result
         elif command_name == "url":
             if command_arg:
                 self.base_url = command_arg.rstrip('/')
@@ -291,138 +284,10 @@ class LLMClient:
             result = self.show_help()
             return result
         else:
-            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /pull, /quit, /system, /url"
+            result = f"Unknown command: /{command_name}. Available commands: /exit, /help, /model, /models, /nick, /quit, /system, /url"
             return result
 
-    def show_model(self) -> str:
-        """
-        Show detailed information about the current model.
 
-        Returns:
-            str: Detailed model information
-        """
-        try:
-            # Check if this is an Ollama endpoint
-            if "ollama" in self.base_url.lower() or ":11434" in self.base_url:
-                # Remove any 'v1/' from the base URL for Ollama API calls
-                ollama_base_url = self.base_url
-                if ollama_base_url.endswith('/v1'):
-                    ollama_base_url = ollama_base_url[:-3]  # Remove '/v1'
-                elif '/v1/' in ollama_base_url:
-                    ollama_base_url = ollama_base_url.replace('/v1/', '/')
-
-                headers = {"Content-Type": "application/json"}
-                payload = {"name": self.model}
-
-                response = requests.post(
-                    f"{ollama_base_url}/api/show",
-                    headers=headers,
-                    json=payload,
-                    timeout=10
-                )
-                response.raise_for_status()
-
-                try:
-                    data = response.json()
-                except json.JSONDecodeError as e:
-                    return f"Error: Ollama API returned invalid JSON when showing model '{self.model}'. Details: {str(e)}"
-
-                # Build detailed model information
-                model_info = []
-
-                # Basic model info
-                if "name" in data:
-                    model_info.append(f"Model: {data['name']}")
-                else:
-                    model_info.append(f"Model: {self.model}")
-
-                # Model family and format
-                if "details" in data and isinstance(data["details"], dict):
-                    details = data["details"]
-                    if "parent_model" in details:
-                        model_info.append(f"Parent Model: {details['parent_model']}")
-                    if "format" in details:
-                        model_info.append(f"Format: {details['format']}")
-                    if "family" in details:
-                        model_info.append(f"Family: {details['family']}")
-                    if "families" in details and details["families"]:
-                        model_info.append(f"Families: {', '.join(details['families'])}")
-                    if "parameter_size" in details:
-                        model_info.append(f"Parameter Size: {details['parameter_size']}")
-                    if "quantization_level" in details:
-                        model_info.append(f"Quantization: {details['quantization_level']}")
-
-                # Model file info
-                if "model_file" in data:
-                    model_info.append(f"Model File: {data['model_file']}")
-
-                # Model size
-                if "size" in data:
-                    model_info.append(f"Size: {self._format_bytes(data['size'])}")
-
-                # System prompt
-                if "system" in data:
-                    model_info.append(f"System Prompt: {data['system']}")
-
-                # Template
-                if "template" in data:
-                    model_info.append(f"Template: {data['template']}")
-
-                # Modified at
-                if "modified_at" in data:
-                    model_info.append(f"Modified: {data['modified_at']}")
-
-                # Description
-                if "description" in data:
-                    model_info.append(f"Description: {data['description']}")
-
-                # License
-                if "license" in data:
-                    model_info.append(f"License: {data['license']}")
-
-                # Capabilities
-                if "capabilities" in data and data["capabilities"]:
-                    model_info.append(f"Capabilities: {', '.join(data['capabilities'])}")
-
-                return "\n".join(model_info)
-
-            else:
-                # For non-Ollama endpoints, provide basic information
-                return f"Model: {self.model}\nEndpoint: {self.base_url}"
-
-        except requests.exceptions.HTTPError as e:
-            if hasattr(e, 'response') and e.response is not None:
-                status_code = e.response.status_code
-                if status_code == 404:
-                    return f"Error: Model '{self.model}' not found in Ollama. Please check the model name with '/models'."
-                elif status_code >= 500:
-                    return f"Error: Ollama server error when showing model '{self.model}'. Please try again later. Status code: {status_code}"
-                else:
-                    return f"Error: HTTP error {status_code} when showing model '{self.model}'. Please check the model name and try again."
-            else:
-                return f"Error: HTTP error when showing model '{self.model}': {str(e)}"
-        except requests.exceptions.Timeout:
-            return f"Error: Timeout when showing model '{self.model}'. The operation took too long."
-        except requests.exceptions.ConnectionError as e:
-            return f"Error: Connection failed when showing model '{self.model}'. Please check: 1) Ollama is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
-        except Exception as e:
-            return f"Error: Unexpected error when showing model '{self.model}': {str(e)}"
-
-    def _format_bytes(self, size: int) -> str:
-        """
-        Format bytes to human readable format.
-
-        Args:
-            size (int): Size in bytes
-
-        Returns:
-            str: Human readable size string
-        """
-        for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
-            if size < 1024.0:
-                return f"{size:.1f} {unit}"
-            size /= 1024.0
-        return f"{size:.1f} PB"
 
     def show_help(self) -> str:
         """
@@ -435,12 +300,11 @@ class LLMClient:
 Available commands:
   /exit          - Exit the application
   /help          - Show this help message
-  /model         - Show current model details
+  /model         - Show current model
   /model NAME    - Change to model NAME
   /models        - List available models
   /nick          - Show current nickname
   /nick NAME     - Change nickname to NAME
-  /pull NAME     - Pull a new model from Ollama (Ollama endpoints only)
   /quit          - Exit the application
   /system        - Show current system prompt
   /system PROMPT - Change system prompt to PROMPT
@@ -509,60 +373,6 @@ Available commands:
         except Exception as e:
             return f"Error processing models response from '{self.base_url}': {str(e)}"
 
-    def pull_model(self, model_name: str) -> str:
-        """
-        Pull a new model from Ollama.
-
-        Args:
-            model_name (str): Name of the model to pull
-
-        Returns:
-            str: Result message
-        """
-        # Check if this is an Ollama endpoint
-        if "ollama" not in self.base_url.lower() and ":11434" not in self.base_url:
-            return f"Error: /pull command only works with Ollama endpoints. Current endpoint: {self.base_url}"
-
-        # Remove any 'v1/' from the base URL for Ollama API calls
-        ollama_base_url = self.base_url
-        if ollama_base_url.endswith('/v1'):
-            ollama_base_url = ollama_base_url[:-3]  # Remove '/v1'
-        elif '/v1/' in ollama_base_url:
-            ollama_base_url = ollama_base_url.replace('/v1/', '/')
-
-        try:
-            headers = {"Content-Type": "application/json"}
-            payload = {"name": model_name}
-
-            response = requests.post(
-                f"{ollama_base_url}/api/pull",
-                headers=headers,
-                json=payload,
-                timeout=300  # Model pulling can take a long time
-            )
-            response.raise_for_status()
-
-            # Ollama returns streaming response during model pull
-            # For now, just return success message
-            return f"Successfully started pulling model '{model_name}'. This may take several minutes depending on the model size. You can check the status with /models once complete."
-
-        except requests.exceptions.HTTPError as e:
-            if hasattr(e, 'response') and e.response is not None:
-                status_code = e.response.status_code
-                if status_code == 404:
-                    return f"Error: Ollama API endpoint not found at '{ollama_base_url}/api/pull'. Please check that Ollama is running and the URL is correct."
-                elif status_code >= 500:
-                    return f"Error: Ollama server error when pulling model '{model_name}'. Please try again later. Status code: {status_code}"
-                else:
-                    return f"Error: HTTP error {status_code} when pulling model '{model_name}'. Please check the model name and try again."
-            else:
-                return f"Error: HTTP error when pulling model '{model_name}': {str(e)}"
-        except requests.exceptions.Timeout:
-            return f"Error: Timeout when pulling model '{model_name}'. The operation took too long. Try again later or check your internet connection."
-        except requests.exceptions.ConnectionError as e:
-            return f"Error: Connection failed when pulling model '{model_name}'. Please check: 1) Ollama is running, 2) The URL is correct, 3) You have internet connectivity. Details: {str(e)}"
-        except Exception as e:
-            return f"Error: Unexpected error when pulling model '{model_name}': {str(e)}"
 
     def chat_completion(self, user_input: str, stdscr: any = None, output_lines: list = [], update_display: callable = None) -> str:
         """
