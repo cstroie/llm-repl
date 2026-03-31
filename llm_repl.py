@@ -487,10 +487,6 @@ Available commands:
         # Add user message to history
         self.add_to_history("user", user_input)
 
-        # Check if we're using Ollama (based on common Ollama patterns)
-        # Ollama has limited tool support, so we disable tools for Ollama endpoints
-        # is_ollama = "ollama" in self.base_url.lower() or ":11434" in self.base_url
-
         # Prepare payload for the LLM API request
         payload = {
             "model": self.model,
@@ -499,9 +495,9 @@ Available commands:
             "reasoning_effort": self.think,
         }
 
-        # Add tool parameters only if tools are enabled and not using Ollama
-        # This ensures compatibility with APIs that support the OpenAI tools format
-        if self.tools_enabled:  # and not is_ollama:
+        # Add tool parameters if tools are enabled
+        # Works with Ollama (for supported models) and OpenAI-compatible APIs
+        if self.tools_enabled:
             payload["tools"] = self.tool_definitions
             payload["tool_choice"] = "auto"
 
@@ -761,7 +757,12 @@ Available commands:
             return f"Error processing response: {str(e)}"
 
     def handle_streaming_response(
-        self, response, stdscr=None, output_lines=None, update_display_func=None, update_status_func=None
+        self,
+        response,
+        stdscr=None,
+        output_lines=None,
+        update_display_func=None,
+        update_status_func=None,
     ) -> str:
         """
         Handle streaming response from the LLM.
@@ -809,7 +810,9 @@ Available commands:
                                 # Entering thinking state
                                 in_thinking = True
                                 if update_status_func:
-                                    update_status_func(f"{self.assistant_name} is thinking...")
+                                    update_status_func(
+                                        f"{self.assistant_name} is thinking..."
+                                    )
                                 if stdscr and output_lines is not None:
                                     output_lines.append((THINKING_SPEAKER, ""))
                                 # Non-GUI: nothing to print yet, chunks will follow
@@ -817,9 +820,14 @@ Available commands:
                             # Append to thinking line (mirrors normal content path exactly)
                             if stdscr and output_lines is not None:
                                 if output_lines[-1][0] == THINKING_SPEAKER:
-                                    output_lines[-1] = (THINKING_SPEAKER, output_lines[-1][1] + thinking_chunk)
+                                    output_lines[-1] = (
+                                        THINKING_SPEAKER,
+                                        output_lines[-1][1] + thinking_chunk,
+                                    )
                                 else:
-                                    output_lines.append((THINKING_SPEAKER, thinking_chunk))
+                                    output_lines.append(
+                                        (THINKING_SPEAKER, thinking_chunk)
+                                    )
                                 if update_display_func:
                                     update_display_func(False)
                                 else:
@@ -832,20 +840,33 @@ Available commands:
                                 # Leaving thinking state, entering typing state
                                 in_thinking = False
                                 if update_status_func:
-                                    update_status_func(f"{self.assistant_name} is typing...")
+                                    update_status_func(
+                                        f"{self.assistant_name} is typing..."
+                                    )
                                 if not (stdscr and output_lines is not None):
                                     print()  # newline to close thinking stream in terminal
                                 # GUI: ensure there's an assistant line ready after the thinking line
                                 if stdscr and output_lines is not None:
-                                    if not output_lines or output_lines[-1][0] != self.assistant_name:
+                                    if (
+                                        not output_lines
+                                        or output_lines[-1][0] != self.assistant_name
+                                    ):
                                         output_lines.append((self.assistant_name, ""))
 
                             full_response += content_chunk
                             if stdscr and output_lines is not None:
-                                if output_lines and output_lines[-1][0] == self.assistant_name:
-                                    output_lines[-1] = (self.assistant_name, output_lines[-1][1] + content_chunk)
+                                if (
+                                    output_lines
+                                    and output_lines[-1][0] == self.assistant_name
+                                ):
+                                    output_lines[-1] = (
+                                        self.assistant_name,
+                                        output_lines[-1][1] + content_chunk,
+                                    )
                                 else:
-                                    output_lines.append((self.assistant_name, content_chunk))
+                                    output_lines.append(
+                                        (self.assistant_name, content_chunk)
+                                    )
                                 if update_display_func:
                                     update_display_func(False)
                                 else:
@@ -1041,11 +1062,11 @@ def main_curses(stdscr, args):
     # Initialize colors
     curses.start_color()
     curses.use_default_colors()
-    curses.init_pair(1, curses.COLOR_GREEN, -1)   # User messages
-    curses.init_pair(2, curses.COLOR_CYAN, -1)    # Assistant messages
+    curses.init_pair(1, curses.COLOR_GREEN, -1)  # User messages
+    curses.init_pair(2, curses.COLOR_CYAN, -1)  # Assistant messages
     curses.init_pair(3, curses.COLOR_YELLOW, -1)  # System messages
     curses.init_pair(4, curses.COLOR_WHITE, curses.COLOR_BLUE)  # Title/status bar
-    curses.init_pair(5, curses.COLOR_WHITE, -1)   # Thinking text (dim)
+    curses.init_pair(5, curses.COLOR_WHITE, -1)  # Thinking text (dim)
 
     # Get screen dimensions
     height, width = stdscr.getmaxyx()
@@ -1101,7 +1122,7 @@ def main_curses(stdscr, args):
         elif speaker == client.assistant_name:
             return curses.color_pair(2), f"{speaker}: ", False
         elif speaker.endswith("~think"):
-            return curses.color_pair(5) | curses.A_DIM, "  (thinking) ", True
+            return curses.color_pair(5) | curses.A_DIM, "(think) ", True
         else:  # System
             return curses.color_pair(3), f"{speaker}: ", False
 
@@ -1195,10 +1216,12 @@ def main_curses(stdscr, args):
             for speaker, text in output_lines:
                 color, first_prefix, _ = speaker_style(speaker)
                 cont_prefix = " " * len(first_prefix)
-                wrapped = split_at_word_boundaries(text, width - 2, first_prefix, cont_prefix)
+                wrapped = split_at_word_boundaries(
+                    text, width - 2, first_prefix, cont_prefix
+                )
                 for i, line in enumerate(wrapped):
                     pfx = first_prefix if i == 0 else cont_prefix
-                    body = line[len(pfx):]
+                    body = line[len(pfx) :]
                     lines.append((pfx, body, color))
             return lines
 
@@ -1232,7 +1255,10 @@ def main_curses(stdscr, args):
             end_line = min(start_line + output_height, total_display_lines)
 
             # Check if the last line is visible
-            if total_display_lines - 1 >= start_line and total_display_lines - 1 <= end_line:
+            if (
+                total_display_lines - 1 >= start_line
+                and total_display_lines - 1 <= end_line
+            ):
                 y_pos = total_display_lines - 1 - start_line
 
                 lines_increased = total_display_lines > _previous_total_lines
@@ -1275,7 +1301,11 @@ def main_curses(stdscr, args):
         if status_text:
             status_line = f" {status_text} "
         else:
-            think_str = f" | Think: {client.think}" if client.think and client.think != "none" else ""
+            think_str = (
+                f" | Think: {client.think}"
+                if client.think and client.think != "none"
+                else ""
+            )
             status_line = f" User: {client.user_name} | Model: {client.model} | Stream: {'ON' if args.stream else 'OFF'} | Tools: {'ON' if args.tools else 'OFF'}{think_str} "
         # Ensure the text fits within the window
         if len(status_line) < width:
@@ -1582,7 +1612,9 @@ Configuration File Support:
     )
     parser.add_argument("--tools", action="store_true", help="Enable tool usage")
     parser.add_argument(
-        "--think", default=None, help="Think level level (none/low/medium/high, default: none)"
+        "--think",
+        default=None,
+        help="Think level level (none/low/medium/high, default: none)",
     )
 
     args = parser.parse_args()
@@ -1607,7 +1639,9 @@ Configuration File Support:
     )
     final_args["stream"] = args.stream or config.get("stream", False)
     final_args["tools"] = args.tools or config.get("tools", False)
-    final_args["think"] = args.think if args.think is not None else config.get("think", "none")
+    final_args["think"] = (
+        args.think if args.think is not None else config.get("think", "none")
+    )
 
     # Validate required arguments
     if not final_args["url"]:
