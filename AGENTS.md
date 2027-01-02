@@ -4,7 +4,13 @@ This file provides guidelines for agentic coding agents working on this project.
 
 ## Project Overview
 
-LLM REPL is a Python-based REPL client for Large Language Models (Ollama, OpenAI-compatible APIs). Single-file application (llm_repl.py - ~1672 lines) with curses-based GUI.
+LLM REPL is a Python-based REPL client for Large Language Models (Ollama, OpenAI-compatible APIs). Single-file application (llm_repl.py - ~1700 lines) with curses-based GUI.
+
+Layout of llm_repl.py: text helpers (wrap_text, html_to_text, format_request_error),
+LLMClient (HTTP, reply/tool loop, commands, tools), LineEditor (pure input logic),
+ChatUI (curses drawing, ChatCallbacks implementation), config/CLI (read_config_file,
+resolve_settings, main). The client never touches curses: it reports progress through
+ChatCallbacks, so it can be tested without a terminal.
 
 ## Build/Lint/Test Commands
 
@@ -19,7 +25,7 @@ ruff check llm_repl.py
 flake8 llm_repl.py --max-line-length=120
 ```
 
-### Testing (no tests yet - add them in tests/)
+### Testing
 ```bash
 pip install pytest
 pytest tests/ -v
@@ -110,12 +116,14 @@ llm_repl/
 ├── llm_repl.py          # Main application
 ├── llm_repl.ini         # Configuration
 ├── README.md            # Documentation
-└── tests/               # Test directory
+├── requirements.txt     # Runtime dependencies
+├── LICENSE              # GPLv3
+└── tests/               # pytest suite (fake HTTP sessions, no server needed)
 ```
 
 ## Common Patterns
 
-- Global variables for state (scroll_pos = 0)
+- UI state lives on the ChatUI instance (no module-level globals)
 - Curses-based GUI with window management
 - API client pattern (LLMClient class)
 - Tool/function calling for external actions
@@ -124,7 +132,6 @@ llm_repl/
 ## Known Issues
 
 - LSP shows false positives for global variable usage
-- No automated tests currently
 - Windows support limited (curses differences)
 
 Contact: Costin Stroie <costinstroie@eridu.eu.org>
